@@ -31,8 +31,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           python -m unittest discover -s tests -p 'test_racecraft_historical_pace.py' -v
           python -m engineering_lab.racecraft_historical_pace --source f1db-source --output "$RUNNER_TEMP/pace.json"
+      - name: Evaluate chronological pit interval holdout
+        run: |
+          python -m unittest discover -s tests -p 'test_strategy_historical.py' -v
+          python -m engineering_lab.strategy_historical --source f1db-source --output "$RUNNER_TEMP/strategy-historical.json"
       - uses: actions/upload-artifact@v4
         with:
           name: historical-pace-holdout
-          path: ${{ runner.temp }}/pace.json
+          path: |
+            ${{ runner.temp }}/pace.json
+            ${{ runner.temp }}/strategy-historical.json
           retention-days: 14

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.12 — Historical Strategy Validation
+
+- Pinned F1DB 2012 pit-stop files for all 20 rounds; chronological conditional next-recorded-stop interval benchmark on rounds 4/8/12/16/20, excluding all held-out rounds from training. Compare pooled ordinal median vs constructor-ordinal median with fallback, exact half-lap prediction, MAE and per-round evidence. Record missing durations, invalid intervals and same-lap team candidates. Eight unit tests, source blob/clean checkout checks, existing Historical Pace Holdout workflow extended. No claim of causal strategy, compound/wear, SC or queue calibration. Candidate pending CI.
+
 ## 0.9.11 — Strategy Risk & Uncertainty
 
 - Risk objectives over the existing Safety Car and shared-box policy class, exact weighted scenario regret, best/worst fifth probability tails and model-conditional optimal probability. Conservative blends mean and worst tail equally; balanced minimizes mean; aggressive blends mean and best tail equally. Four grid states × 512 policy pairs × 64 forecasts, 24 paired out-of-prior cases seed 20261207, eight zero-violation criteria and eight tests. Independent fractional quantile integral and timing reference. No calibration, sporting integration or promise of profile superiority. Candidate pending CI.
