@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.9 — Double Stack Intelligence
+
+- Two-driver shared box with arrival-order service, deterministic priority tie-break, bounded service times already included in fixed pit loss, independent optional stops and manual lap locks. Joint weather-weighted elapsed cost optimization against independent clean-plan baseline in the same queue. 16-state grid, 256 plan pairs per grid state, eight weather paths, 48 paired samples seed 20261205, eight zero-violation criteria and eight tests. Independent segment and two-arrival queue oracle. No on-track traffic, physical pit lane, other teams or sporting integration. Candidate pending CI.
+
 ## 0.9.8 — Adaptive Rival Strategy
 
 - Isolated four-lap causal rival with cover/extend profiles, frozen pre-service observations, weather and wear triggers, at most one deferral and exactly one rival stop. Reciprocal focal-pair temporal pressure, background exogenous. Compare prior open-loop choice and response-aware choice against the same reactive opponent. 32-state grid, 64 weighted forecasts, 48 paired cases seed 20261204, eight zero-violation criteria and eight tests. Check prefix causality across plans/weather, timing, traffic and legality. No calibrated traits, full race replan, physical passes or sporting integration. Candidate pending CI.
