@@ -17,3 +17,7 @@ v0.7.9: main 520e2f1053dccd993d71102697272108de005407, QA 46045238393 e física 
 ## Revisões corretivas dentro da série
 
 Versões aceitas: três componentes inteiros canônicos `major.minor.patch`, ou quatro com revisão corretiva positiva `major.minor.patch.revision` (sem zeros iniciais). Exemplos: `0.9.12`, `0.9.12.1`, `0.9.12.2`. Identidade da série continua `major.minor`; nova série, salto, downgrade ou alteração de manifesto seguem exatamente o gate anterior. Falha original preservada: PR #71, SHA 0bb9e310325be201f0f57caaf1fc829f4cd527e8, run 46168177589, job 141050327895, `BLOCKED: version format`. Correção limitada ao parser e regressões de fronteira, sem mudar workflows, critérios científicos ou autorização de promoção.
+
+## Série 0.9 e posteriores
+
+Exigir os dez workflows cumulativos no manifesto de candidato e main (STRATEGIC_REQUIRED), sem modificar exigências históricas 0.7/0.8. As duas verificações estratégicas são etapas dos workflows Experimental Engineering e Historical Pace Holdout. Não substituem verificação ao vivo do manifesto após merge, nem autorização esportiva.
