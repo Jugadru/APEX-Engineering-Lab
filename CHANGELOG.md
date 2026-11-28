@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.10 — Safety Car Strategy Intelligence
+
+- Synthetic Safety Car-only four-lap opportunity strategy with exact weighted weather and neutralization paths, optional early pit trigger on observed status, immutable manual locks, shared-box queue. Compare prior nominal fixed pair against exact choice of fixed or opportunity pair. Eight grid states, up to 512 policy pairs, 64 forecasts, 24 paired cases seed 20261206, eight zero-violation criteria and eight tests. Independent segment/queue reference; no VSC, race-control rules, physical bunching or sporting integration. Candidate pending CI.
+
 ## 0.9.9 — Double Stack Intelligence
 
 - Two-driver shared box with arrival-order service, deterministic priority tie-break, bounded service times already included in fixed pit loss, independent optional stops and manual lap locks. Joint weather-weighted elapsed cost optimization against independent clean-plan baseline in the same queue. 16-state grid, 256 plan pairs per grid state, eight weather paths, 48 paired samples seed 20261205, eight zero-violation criteria and eight tests. Independent segment and two-arrival queue oracle. No on-track traffic, physical pit lane, other teams or sporting integration. Candidate pending CI.

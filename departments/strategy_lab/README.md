@@ -1,6 +1,6 @@
 # Strategy Research Lab
 
-**Estado:** 0.9.8 homologada (PR #66 e main 4b42c3c: 10/10 cada); 0.9.9 candidata.
+**Estado:** 0.9.9 homologada (PR #67 e main f01e7dd: 10/10 cada); 0.9.10 candidata.
 
 ## Mandato
 
@@ -65,3 +65,7 @@ Duelo de quatro voltas: plano próprio aberto de 0.9.7 e rival com uma parada ob
 ## Double Stack Intelligence 0.9.9
 
 Dois pilotos, um box, até uma parada por piloto, horizonte de quatro voltas. Reutiliza planos legais de 0.9.6 e custos de 0.9.4; oito caminhos de clima com pesos inteiros de 0.9.6 marginalizados sobre rival. Chegada ao box em relógio comum; serviço de 1000–6000 ms (padrão 3000) já incluído na perda fixa de 24000 ms, adiciona-se somente espera. Ordem cronológica, prioridade determinística apenas em empate, sem ultrapassar chegada anterior. A prioridade também pode ponderar o custo do piloto em 1 ou 2. Minimiza soma ponderada de tempos próprios; baseline escolhe cada plano independentemente sem fila, ambos avaliados no mesmo box. Duas paradas na mesma volta não implicam fila; paradas em voltas diferentes podem conflitar no relógio absoluto. Travas manuais não são alteradas, inclusive se ambas provocam espera. Grid 16 × 256 × 8, 48 casos pareados seed 20261205; oito critérios zero e oito testes. Oráculo de segmentos e de intervalo entre duas chegadas. Sem tráfego na pista ou adversário reativo nesta experiência isolada, sem fila física de pit lane, estoque, calibração ou integração esportiva. Ranking amostral exploratório.
+
+## Safety Car Strategy Intelligence 0.9.10
+
+Neutralização sintética de quatro voltas, somente Safety Car; VSC não pertence ao escopo 2012. Oito caminhos de clima de 0.9.6 × oito caminhos de SC, transição por mil: entrada 100 e permanência 600, independentes do clima. Custo relativo de pit 12000 ms durante SC contra 24000 ms em verde; serviço já incluído, fila adicional pela 0.9.9. Volta neutralizada 130000 ms mais um quarto da diferença do custo sintético para 90000 ms, idade aumenta uma volta. Compara modo fixo e oportunidade: antecipar a parada nominal apenas em SC observado, antes da volta nominal e dentro da janela legal; não cria parada extra nem altera trava manual. Otimiza a soma ponderada do tempo dos pilotos. Baseline é plano fixo da 0.9.9. Oito estados × 512 pares/modos × 64 cenários, 24 amostras pareadas seed 20261206 com taxas de SC fora do prior. Oito critérios zero e oito testes, referência de segmentos e fila, verificação de causalidade por prefixos. Oráculo retrospectivo apenas para regret. Sem compressão física do pelotão, regras de race control, fechamento de pit, temperatura, física da relargada, tráfego ou VSC; parâmetros inventados, ranking exploratório, sem integração esportiva.
