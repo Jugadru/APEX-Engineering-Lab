@@ -43,6 +43,10 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_strategy_historical_data.py' -v
           python -m engineering_lab.strategy_historical_data --source f1db-source --pins research/strategy-historical-pins.json --output "$RUNNER_TEMP/strategy-data.json"
+      - name: Evaluate frozen 2013 temporal pit hazard
+        run: |
+          python -m unittest discover -s tests -p 'test_strategy_historical_validation.py' -v
+          python -m engineering_lab.strategy_historical_validation --source f1db-source --pins research/strategy-historical-pins.json --output "$RUNNER_TEMP/strategy-validation.json"
       - uses: actions/upload-artifact@v4
         with:
           name: historical-pace-holdout
@@ -51,4 +55,5 @@ jobs:
             ${{ runner.temp }}/strategy-historical.json
             ${{ runner.temp }}/strategy-refinement.json
             ${{ runner.temp }}/strategy-data.json
+            ${{ runner.temp }}/strategy-validation.json
           retention-days: 14

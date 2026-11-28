@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.12.3 — Historical Validation 2.0
+
+- Frozen four-model observed-lap pit hazard comparison. Rolling 2012-only selection of geometry or geometry/team model, frozen refit before opening pinned 2013 temporal holdout. Brier, log loss, fixed-bin ECE, reliability, paired race-cluster bootstrap; separate scientific criteria and technical contract. Ten unit tests, prior development digest, all prior reports preserved. No claim of optimal strategy, no sporting promotion. Candidate pending CI.
+
 ## 0.9.12.2 — Historical Data Intelligence
 
 - Add pinned 2012 race results and circuit metadata, reconcile recorded stops against completed laps, construct observed lap-level event/non-event rows with causal features, preserve censored terminal intervals and quarantine inconsistent driver histories. Report coverage and exclusions, digest, eight tests. Reserve 2013 source blob metadata only, no payload read or fit. Documentary Pirelli and restricted Jolpica noted, no copied data. No tyre-age inference, performance claim or sporting promotion. Candidate pending CI.
