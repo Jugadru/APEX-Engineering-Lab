@@ -65,8 +65,18 @@ Não altera Core 2, Hyper, Foundation ou Development Lab. Uma capacidade princip
 | 0.9.12.1 | Historical Model Refinement | nested chronological partial pooling and empirical prediction intervals; homologated contract, adverse model result |
 | 0.9.12.2 | Historical Data Intelligence | pinned results and circuit metadata, observed-lap risk set with quarantine and reserved 2013 metadata; homologated |
 | 0.9.12.3 | Historical Validation 2.0 | frozen 2012 fit and 2013 temporal holdout, proper scores, calibration and paired race-cluster intervals; homologated within research scope |
-| 0.9.13 | Strategic Intelligence Integration Gate | synthetic and historical evidence gates, ten-workflow closure requirement; candidate, no sporting promotion |
-| 0.10.0 | Simulation Laboratory | cenário parametrizado e comparação determinística |
+| 0.9.13 | Strategic Intelligence Integration Gate | synthetic and historical evidence gates, ten-workflow closure requirement; homologated and formally closed via PR #75 |
+| 0.10.0 | Simulation Laboratory Foundation | bounded canonical scenario, immutable registry plan, NOT_RUN; candidate |
+| 0.10.1 | Scenario Builder | planned: validated parameterized scenario construction |
+| 0.10.2 | Deterministic Simulation | planned: bounded runner and replay invariants |
+| 0.10.3 | Multi-Agent Simulation | planned: frozen multi-agent state and resolution |
+| 0.10.4 | Race Event Simulation | planned: controlled event sequences |
+| 0.10.5 | Strategy Competition | planned: paired policy comparison |
+| 0.10.6 | Monte Carlo Race Simulation | planned: bounded stochastic scenario ensemble |
+| 0.10.7 | Historical Scenario Replay | planned: source-bound observational context |
+| 0.10.8 | Simulation Sensitivity Analysis | planned: bounded sensitivity |
+| 0.10.9 | Simulation Diagnostics | planned: evidence and failure localization |
+| 0.10.10 | Simulation Integration Gate | planned: cumulative research-only review and closure |
 | 0.11.0 | Performance Intelligence | benchmarks equivalentes e evidência para native core |
 | 0.12.0 | Quality & Regression Intelligence | invariantes e diferenças legitimadas |
 | 1.0.0 | Integrated Engineering Laboratory | interoperabilidade comprovada, revisão de segurança e rollback |

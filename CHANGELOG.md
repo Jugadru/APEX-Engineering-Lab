@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 — Simulation Laboratory Foundation
+
+- Formal series 0.9 closure: PR #75 and main 4c87819, ten successful workflows each, live Stage Closure Record PASS. Introduce a bounded canonical scenario contract and immutable simulation plan using existing registry, exact clean checkout and offline-only authorization. Strict integer units, 1–24 cars, tick/time and command budgets, manual-only pedal commands, canonical order, hashes and tamper rejection. Twelve unit tests and existing QA CLI smoke. No simulation runner, zero executed ticks, NOT_RUN, no sporting promotion. Candidate pending CI.
+
 ## 0.9.13 — Strategic Intelligence Integration Gate
 
 - Research-only split evidence gates in existing Experimental Engineering and Historical Pace workflows: exact synthetic registry criteria/configuration and 12 strategy experiments, historical source/negative evidence/digest/frozen model/aggregate score/bootstrap/ten scientific criteria reconciliation. Require all ten workflow paths for 0.9 and later closures, preserve previous manifests. Eight targeted tests; no gameplay adapter. Formal closure record follows exact candidate and main evidence.
