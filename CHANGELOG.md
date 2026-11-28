@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.11 — Strategy Risk & Uncertainty
+
+- Risk objectives over the existing Safety Car and shared-box policy class, exact weighted scenario regret, best/worst fifth probability tails and model-conditional optimal probability. Conservative blends mean and worst tail equally; balanced minimizes mean; aggressive blends mean and best tail equally. Four grid states × 512 policy pairs × 64 forecasts, 24 paired out-of-prior cases seed 20261207, eight zero-violation criteria and eight tests. Independent fractional quantile integral and timing reference. No calibration, sporting integration or promise of profile superiority. Candidate pending CI.
+
 ## 0.9.10 — Safety Car Strategy Intelligence
 
 - Synthetic Safety Car-only four-lap opportunity strategy with exact weighted weather and neutralization paths, optional early pit trigger on observed status, immutable manual locks, shared-box queue. Compare prior nominal fixed pair against exact choice of fixed or opportunity pair. Eight grid states, up to 512 policy pairs, 64 forecasts, 24 paired cases seed 20261206, eight zero-violation criteria and eight tests. Independent segment/queue reference; no VSC, race-control rules, physical bunching or sporting integration. Candidate pending CI.

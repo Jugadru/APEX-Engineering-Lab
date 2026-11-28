@@ -1,6 +1,6 @@
 # Strategy Research Lab
 
-**Estado:** 0.9.9 homologada (PR #67 e main f01e7dd: 10/10 cada); 0.9.10 candidata.
+**Estado:** 0.9.10 homologada (PR #68 e main a424e85: 10/10 cada); 0.9.11 candidata.
 
 ## Mandato
 
@@ -69,3 +69,7 @@ Dois pilotos, um box, até uma parada por piloto, horizonte de quatro voltas. Re
 ## Safety Car Strategy Intelligence 0.9.10
 
 Neutralização sintética de quatro voltas, somente Safety Car; VSC não pertence ao escopo 2012. Oito caminhos de clima de 0.9.6 × oito caminhos de SC, transição por mil: entrada 100 e permanência 600, independentes do clima. Custo relativo de pit 12000 ms durante SC contra 24000 ms em verde; serviço já incluído, fila adicional pela 0.9.9. Volta neutralizada 130000 ms mais um quarto da diferença do custo sintético para 90000 ms, idade aumenta uma volta. Compara modo fixo e oportunidade: antecipar a parada nominal apenas em SC observado, antes da volta nominal e dentro da janela legal; não cria parada extra nem altera trava manual. Otimiza a soma ponderada do tempo dos pilotos. Baseline é plano fixo da 0.9.9. Oito estados × 512 pares/modos × 64 cenários, 24 amostras pareadas seed 20261206 com taxas de SC fora do prior. Oito critérios zero e oito testes, referência de segmentos e fila, verificação de causalidade por prefixos. Oráculo retrospectivo apenas para regret. Sem compressão física do pelotão, regras de race control, fechamento de pit, temperatura, física da relargada, tráfego ou VSC; parâmetros inventados, ranking exploratório, sem integração esportiva.
+
+## Strategy Risk & Uncertainty 0.9.11
+
+Mesma classe de políticas fixas/oportunidade, dois pilotos e 64 caminhos ponderados de 0.9.10. Regret por cenário = custo ponderado da equipe menos mínimo retrospectivo entre políticas legais; esse mínimo é referência de avaliação, não controlador que conhece o futuro. Distribuição discreta exata, média, cauda inferior/superior de 20% de massa (inclui frações de átomos na fronteira), pior regret e probabilidade condicional de regret zero. Conservador minimiza média de regret e cauda superior com pesos iguais; equilibrado minimiza média (equivale a minimizar custo esperado); agressivo minimiza média e cauda inferior com pesos iguais. Desempate por ordem de enumeração. Todos escolhem antes da realização da amostra; trava manual preservada. Quatro estados × 512 políticas × 64 previsões, 24 casos pareados seed 20261207 fora do prior de SC, oito critérios zero e oito testes. Referência independente por integral de quantil racional e segmentos de 0.9.10. Divergência de perfis é observação, não obrigação; não há promessa de ganho agressivo nem calibração de probabilidades, pontos de campeonato, integração esportiva ou tráfego físico. Código original.

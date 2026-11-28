@@ -77,6 +77,10 @@ jobs:
         run: python3 -m engineering_lab experiment-run strategy_safety_car --id EXP-SC-001 --registry "$RUNNER_TEMP/sc"
       - name: Verify Safety Car bytes
         run: python3 -m engineering_lab verify --id EXP-SC-001 --registry "$RUNNER_TEMP/sc"
+      - name: Strategy risk and uncertainty
+        run: python3 -m engineering_lab experiment-run strategy_risk --id EXP-RISK-001 --registry "$RUNNER_TEMP/risk"
+      - name: Verify risk bytes
+        run: python3 -m engineering_lab verify --id EXP-RISK-001 --registry "$RUNNER_TEMP/risk"
       - name: Verify bytes
         run: python3 -m engineering_lab verify --id EXP-ORDER-001 --registry "$RUNNER_TEMP/ordered"
       - name: Scientific report
@@ -98,6 +102,7 @@ jobs:
             --entry "$RUNNER_TEMP/rival" EXP-RIVAL-001 \
             --entry "$RUNNER_TEMP/stack" EXP-STACK-001 \
             --entry "$RUNNER_TEMP/sc" EXP-SC-001 \
+            --entry "$RUNNER_TEMP/risk" EXP-RISK-001 \
             --output "$RUNNER_TEMP/scientific-report.json" \
             --markdown "$RUNNER_TEMP/scientific-report.md"
       - uses: actions/upload-artifact@v4
@@ -121,6 +126,7 @@ jobs:
             ${{ runner.temp }}/rival/
             ${{ runner.temp }}/stack/
             ${{ runner.temp }}/sc/
+            ${{ runner.temp }}/risk/
             ${{ runner.temp }}/scientific-report.json
             ${{ runner.temp }}/scientific-report.md
           retention-days: 7
