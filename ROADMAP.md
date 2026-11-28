@@ -58,7 +58,8 @@ Não altera Core 2, Hyper, Foundation ou Development Lab. Uma capacidade princip
 | 0.9.6 | Pit Window Intelligence | forecast-weighted legal stop window and optional waiting; homologated |
 | 0.9.7 | Traffic Prediction Intelligence | bounded variable congestion and forecast comparison; homologated |
 | 0.9.8 | Adaptive Rival Strategy | causal cover/extend opponent and response-aware planning; homologated |
-| 0.9.9 | Double Stack Intelligence | shared box queue and weighted joint pit choice; candidate |
+| 0.9.9 | Double Stack Intelligence | shared box queue and weighted joint pit choice; homologated |
+| 0.9.10 | Safety Car Strategy Intelligence | causal neutralization opportunity and shared box planning; candidate |
 | 0.10.0 | Simulation Laboratory | cenário parametrizado e comparação determinística |
 | 0.11.0 | Performance Intelligence | benchmarks equivalentes e evidência para native core |
 | 0.12.0 | Quality & Regression Intelligence | invariantes e diferenças legitimadas |
