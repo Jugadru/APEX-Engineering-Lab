@@ -1,6 +1,6 @@
 # Strategy Research Lab
 
-**Estado:** 0.9.7 homologada (PR #65 e main 0e44ea7: 10/10 cada); 0.9.8 candidata.
+**Estado:** 0.9.8 homologada (PR #66 e main 4b42c3c: 10/10 cada); 0.9.9 candidata.
 
 ## Mandato
 
@@ -61,3 +61,7 @@ Extensão isolada da janela 0.9.6. Carros de fundo possuem composto, idade e rit
 ## Adaptive Rival Strategy 0.9.8
 
 Duelo de quatro voltas: plano próprio aberto de 0.9.7 e rival com uma parada obrigatória. Decisões congeladas antes de ambos os serviços; parada própria só pode influenciar o rival na volta seguinte. Perfil cover antecipa parada após observar pit próximo (gap pré-serviço até 5000 ms); extend pode adiar a parada nominal uma vez se o adversário ainda não parou e o ritmo relativo permitir (margem 500 ms). Gatilhos prioritários de chuva, desgaste adicional de 4000 ms e prazo final; compostos escolhidos pelo clima atual. Pressão temporal recíproca do par usando 0.9.7, fundo exógeno. Comparar plano anterior com plano que considera respostas, no mesmo ambiente reativo. 32 estados × 16 planos × 64 hipóteses (32 de clima/rival × 2 perfis equiprováveis), 48 casos pareados seed 20261204. Oito critérios congelados e oito testes; verificar decisões de prefixos iguais, contabilidade dos dois carros, ordem manual, ausência de reações repetidas e regret não negativo. Não é jogo simultâneo ótimo, não há resposta adaptativa própria dentro do horizonte, nem calibração, ultrapassagem física ou integração. Ranking amostral exploratório.
+
+## Double Stack Intelligence 0.9.9
+
+Dois pilotos, um box, até uma parada por piloto, horizonte de quatro voltas. Reutiliza planos legais de 0.9.6 e custos de 0.9.4; oito caminhos de clima com pesos inteiros de 0.9.6 marginalizados sobre rival. Chegada ao box em relógio comum; serviço de 1000–6000 ms (padrão 3000) já incluído na perda fixa de 24000 ms, adiciona-se somente espera. Ordem cronológica, prioridade determinística apenas em empate, sem ultrapassar chegada anterior. A prioridade também pode ponderar o custo do piloto em 1 ou 2. Minimiza soma ponderada de tempos próprios; baseline escolhe cada plano independentemente sem fila, ambos avaliados no mesmo box. Duas paradas na mesma volta não implicam fila; paradas em voltas diferentes podem conflitar no relógio absoluto. Travas manuais não são alteradas, inclusive se ambas provocam espera. Grid 16 × 256 × 8, 48 casos pareados seed 20261205; oito critérios zero e oito testes. Oráculo de segmentos e de intervalo entre duas chegadas. Sem tráfego na pista ou adversário reativo nesta experiência isolada, sem fila física de pit lane, estoque, calibração ou integração esportiva. Ranking amostral exploratório.

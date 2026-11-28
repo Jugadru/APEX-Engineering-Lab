@@ -69,6 +69,10 @@ jobs:
         run: python3 -m engineering_lab experiment-run strategy_adaptive_rival --id EXP-RIVAL-001 --registry "$RUNNER_TEMP/rival"
       - name: Verify rival bytes
         run: python3 -m engineering_lab verify --id EXP-RIVAL-001 --registry "$RUNNER_TEMP/rival"
+      - name: Double stack intelligence
+        run: python3 -m engineering_lab experiment-run strategy_double_stack --id EXP-STACK-001 --registry "$RUNNER_TEMP/stack"
+      - name: Verify stack bytes
+        run: python3 -m engineering_lab verify --id EXP-STACK-001 --registry "$RUNNER_TEMP/stack"
       - name: Verify bytes
         run: python3 -m engineering_lab verify --id EXP-ORDER-001 --registry "$RUNNER_TEMP/ordered"
       - name: Scientific report
@@ -88,6 +92,7 @@ jobs:
             --entry "$RUNNER_TEMP/window" EXP-WINDOW-001 \
             --entry "$RUNNER_TEMP/traffic" EXP-TRAFFIC-001 \
             --entry "$RUNNER_TEMP/rival" EXP-RIVAL-001 \
+            --entry "$RUNNER_TEMP/stack" EXP-STACK-001 \
             --output "$RUNNER_TEMP/scientific-report.json" \
             --markdown "$RUNNER_TEMP/scientific-report.md"
       - uses: actions/upload-artifact@v4
@@ -109,6 +114,7 @@ jobs:
             ${{ runner.temp }}/window/
             ${{ runner.temp }}/traffic/
             ${{ runner.temp }}/rival/
+            ${{ runner.temp }}/stack/
             ${{ runner.temp }}/scientific-report.json
             ${{ runner.temp }}/scientific-report.md
           retention-days: 7
