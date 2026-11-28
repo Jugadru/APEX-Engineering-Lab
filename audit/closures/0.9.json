@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "series": "0.9",
+  "next_series": "0.10",
+  "candidate_sha": "1b9a29e34cd23b293ce4a83332e9ef96b4ec69ef",
+  "reviewed_main_sha": "38cc33fd5503e444b642162c0fc30432e694db92",
+  "candidate_runs": [
+    {
+      "id": 46181400310,
+      "attempt": 1,
+      "path": ".github/workflows/experiments.yml"
+    },
+    {
+      "id": 46181400331,
+      "attempt": 1,
+      "path": ".github/workflows/native-engine-comparison.yml"
+    },
+    {
+      "id": 46181400358,
+      "attempt": 1,
+      "path": ".github/workflows/physics.yml"
+    },
+    {
+      "id": 46181400296,
+      "attempt": 1,
+      "path": ".github/workflows/qa.yml"
+    },
+    {
+      "id": 46181400320,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-historical-pace.yml"
+    },
+    {
+      "id": 46181400315,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-outline-evidence.yml"
+    },
+    {
+      "id": 46181400298,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-platform.yml"
+    },
+    {
+      "id": 46181400326,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-track-evidence.yml"
+    },
+    {
+      "id": 46181400343,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft.yml"
+    },
+    {
+      "id": 46181400302,
+      "attempt": 1,
+      "path": ".github/workflows/stage-closure.yml"
+    }
+  ],
+  "main_runs": [
+    {
+      "id": 46192244535,
+      "attempt": 1,
+      "path": ".github/workflows/experiments.yml"
+    },
+    {
+      "id": 46192244356,
+      "attempt": 1,
+      "path": ".github/workflows/native-engine-comparison.yml"
+    },
+    {
+      "id": 46192244358,
+      "attempt": 1,
+      "path": ".github/workflows/physics.yml"
+    },
+    {
+      "id": 46192244395,
+      "attempt": 1,
+      "path": ".github/workflows/qa.yml"
+    },
+    {
+      "id": 46192244348,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-historical-pace.yml"
+    },
+    {
+      "id": 46192244493,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-outline-evidence.yml"
+    },
+    {
+      "id": 46192244352,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-platform.yml"
+    },
+    {
+      "id": 46192244373,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft-track-evidence.yml"
+    },
+    {
+      "id": 46192244361,
+      "attempt": 1,
+      "path": ".github/workflows/racecraft.yml"
+    },
+    {
+      "id": 46192244436,
+      "attempt": 1,
+      "path": ".github/workflows/stage-closure.yml"
+    }
+  ],
+  "adverse_runs": [
+    {
+      "id": 46076423491,
+      "attempt": 1,
+      "path": ".github/workflows/qa.yml",
+      "sha": "4a3810939e27ec0153299892c290fd3655b38a52"
+    },
+    {
+      "id": 46076423367,
+      "attempt": 1,
+      "path": ".github/workflows/experiments.yml",
+      "sha": "4a3810939e27ec0153299892c290fd3655b38a52"
+    },
+    {
+      "id": 46168177589,
+      "attempt": 1,
+      "path": ".github/workflows/stage-closure.yml",
+      "sha": "0bb9e310325be201f0f57caaf1fc829f4cd527e8"
+    }
+  ],
+  "review": {
+    "scope": "User authorized the research-only closure after 0.9.13 integration and explicit limitations. Series 0.9 bounded strategy references, observational data and frozen temporal benchmark; no sporting integration or validation, no changes to game, Core 2 or Hyper.",
+    "boundary_cases": "Reviewed documented adaptive seed correction, one/multi-stop legal action domains, tie handling in traffic/duels, manual locks, double-stack and SC causal policy, exact weighted regret, historical chronology/zero endpoints/quarantine/frozen model and negative gate tests. Existing synthetic criteria and boundary tests rerun at exact final revisions; no claim of all-state game behavior.",
+    "regression": "PR 74 exact candidate and main merge tree 24a7f7d9bc4bab5544e45cc71a0d37f88a4167e4, ten successful workflows each, final Racecraft Platform Replay 46192244352 completed success. Same tree, exact merge second parent, no live game test.",
+    "evidence": "Candidate strategic synthetic/historical gates jobs 141091546432/141091545953 and main jobs 141125464626/141125464238 PASS. Main 12 synthetic experiments, 88 criteria and 4 historical reports, 10/10 frozen temporal scientific criteria. Three adverse failed runs verified via live metadata; adverse research findings retained separately. No artifact ZIP authentication; CI verified registry bytes, not independent authenticity.",
+    "documentation": "Reviewed AGENTS.md, docs/STAGE_CLOSURE.md, departments/strategy_lab/README.md, stage_closure and prior manifest format. This record binds only the exact reviewed 0.9.13 tree. Prior 0.7/0.8 manifests unchanged; no new claims of performance or scientific generality. Implementer review not independent.",
+    "rollback": "Revert closure-record PR if audit changes; for code changes revert isolated PR as appropriate, retain negative evidence, require renewed exact candidate/main closure before next transition. No game release or native migration."
+  },
+  "findings": [
+    {
+      "id": "AUD-ADAPTIVE-SEED",
+      "severity": "HIGH",
+      "status": "RESOLVED",
+      "summary": "Adaptive evaluator used an inconsistent holdout seed key, preventing execution.",
+      "evidence": "PR 59 initial SHA 4a3810939e27ec0153299892c290fd3655b38a52: QA 46076423491 job 140765089453 and experiment 46076423367 job 140765089005, BLOCKED: 'holdout_seed'. Corrected exact SHA e6ab314ae9f6bbff8f0933d9054f429d41c7b263 QA 46076477882 and experiment 46076477879 PASS; current evaluator reads heldout_seed consistently and final QA/experiment passed."
+    },
+    {
+      "id": "AUD-VERSION-FORMAT",
+      "severity": "HIGH",
+      "status": "RESOLVED",
+      "summary": "Stage gate rejected canonical four-component corrective version.",
+      "evidence": "PR 71 negative 46168177589 job 141050327895 on 0bb9e310325be201f0f57caaf1fc829f4cd527e8; parser accepts only canonical positive fourth component, six boundary tests, corrected candidate 46168423642 and final gate 46181400302/46192244436 PASS."
+    },
+    {
+      "id": "AUD-CLOSURE-COVERAGE",
+      "severity": "HIGH",
+      "status": "RESOLVED",
+      "summary": "Old minimum closure coverage omitted explicit requirement for ten cumulative workflows in series 0.9 and later.",
+      "evidence": "PR 74 STRATEGIC_REQUIRED and missing-workflow test; exact QA 46181400296/46192244395 and ten workflow paths in both sets."
+    },
+    {
+      "id": "AUD-MONTE-CARLO-ADVERSE",
+      "severity": "MEDIUM",
+      "status": "LIMITATION",
+      "summary": "Initial sampled policy had larger mean regret than heuristic in original synthetic sample, not a general superiority result.",
+      "evidence": "Strategy Lab README: 8850 ms vs 5725 ms in 32 cases; adaptive exact-model experiments kept separate, ranking exploratory."
+    },
+    {
+      "id": "AUD-MULTISTINT-COVERAGE",
+      "severity": "MEDIUM",
+      "status": "LIMITATION",
+      "summary": "Original multi-stint fixture chose one stop in all 72 cases; no evidence of multi-stop benefit in that sample.",
+      "evidence": "Strategy Lab README: run 46079717651 preserved, extra bounded mandatory 2/3-stop and conditional tests cover feasibility but do not change original sample."
+    },
+    {
+      "id": "AUD-HISTORICAL-MAE",
+      "severity": "HIGH",
+      "status": "LIMITATION",
+      "summary": "Constructor and partial-pooling refinements did not improve conditional pit interval MAE; old target not replaced by an invented success.",
+      "evidence": "PR 71 run 46168177625: pooled 5.027985074626866, team 5.798507462686567, refined 5.742537313432836. Historical gate final 46192244348 preserves adverse values; later hazard task differs."
+    },
+    {
+      "id": "AUD-HISTORICAL-TRANSFER",
+      "severity": "HIGH",
+      "status": "LIMITATION",
+      "summary": "Selected M2 beat both baselines on fixed temporal holdout but M1 led development and M2 underpredicted event rate; no cross-provider replication.",
+      "evidence": "PR 73 run 46178433423 job 141082317562: train 25343 laps, test 22779/951 pits, M2 Brier .03846609627206179, log loss .15726119122440443, ECE .009717700436962408; ten fixed criteria PASS. Predicted mean .03203127888609945 vs observed .041748979323060716. Final historical gate explicitly flags both limitations."
+    },
+    {
+      "id": "AUD-CALIBRATION-SCOPE",
+      "severity": "HIGH",
+      "status": "LIMITATION",
+      "summary": "No calibrated tyre, weather, traffic, Safety Car or shared-box physical model and no causal optimal sporting strategy established.",
+      "evidence": "Synthetic evidence scope and observed completed-lap retrospective conditional target; missing compound/weather/SC/telemetry, possible informative censoring. No FULL or gameplay run, no promotion."
+    },
+    {
+      "id": "AUD-DATA-RIGHTS",
+      "severity": "MEDIUM",
+      "status": "LIMITATION",
+      "summary": "F1DB repository CC BY 4.0 notice does not independently establish downstream rights or independent historical evidence.",
+      "evidence": "Pinned source, no additional restricted data imported; documented Jolpica/Pirelli/FastF1 constraints, same-source 2013 holdout not prospective."
+    },
+    {
+      "id": "AUD-INDEPENDENT-REVIEW",
+      "severity": "MEDIUM",
+      "status": "LIMITATION",
+      "summary": "Closure is implementer technical review, not independent scientific certification, artifact signature or branch protection.",
+      "evidence": "Stage closure protocol and registry scope; live metadata verification to be executed in closure-record PR."
+    }
+  ],
+  "limitations": [
+    "Technical closure of bounded research scope, not sporting authorization or independent review.",
+    "Synthetic fixtures use assumed distributions and costs; no physical calibration, no causal optimal strategy or full race certification.",
+    "Historic completed-lap target is observational, conditional on participation; informative censoring and data completeness limitations remain.",
+    "2013 temporal holdout is same-source and already observed; no subsequent tuning on it as a fresh holdout. M2 underprediction and M1 better development score preserved.",
+    "No confirmed downstream data rights, independent provider, prospective trial, live telemetry or gameplay validation.",
+    "No FULL, GPU, game/Hyper modification or branch protection change."
+  ],
+  "rollback": "Revert this manifest-only PR if necessary. Preserve all original logs and code history; refresh review if any non-manifest file changes after reviewed main. Block 0.10 until managed closure gate PASS and record integrated."
+}
