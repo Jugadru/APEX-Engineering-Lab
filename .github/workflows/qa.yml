@@ -35,3 +35,6 @@ jobs:
       - run: python -m engineering_lab debug-memory-demo --registry "$RUNNER_TEMP/apex-memory-demo"
       - run: python -m engineering_lab debug-memory-search "arithmetic" --registry "$RUNNER_TEMP/apex-memory-demo"
       - run: python -m engineering_lab debug-memory-search "GDScript" --registry "$RUNNER_TEMP/apex-memory-demo" --history research/debug-history.json
+
+      - run: python -m engineering_lab simulation-freeze --scenario research/simulation-foundation.json --registry "$RUNNER_TEMP/apex-sim-foundation" --id EXP-SIM-001
+      - run: python -m engineering_lab simulation-check --registry "$RUNNER_TEMP/apex-sim-foundation" --id EXP-SIM-001

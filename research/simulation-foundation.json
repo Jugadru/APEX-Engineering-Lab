@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "scenario_id": "SCN-FOUNDATION-001",
+  "rules": "2012-research-v1",
+  "seed": 20261128,
+  "tick_ms": 50,
+  "ticks": 120,
+  "track_length_mm": 5303000,
+  "initial_weather": "dry",
+  "cars": [
+    {
+      "car_id": 1,
+      "team_id": "A",
+      "progress_mm": 0,
+      "speed_mmps": 20000,
+      "control": "manual"
+    },
+    {
+      "car_id": 2,
+      "team_id": "A",
+      "progress_mm": 10000,
+      "speed_mmps": 20000,
+      "control": "automatic"
+    },
+    {
+      "car_id": 3,
+      "team_id": "B",
+      "progress_mm": 20000,
+      "speed_mmps": 20000,
+      "control": "manual"
+    },
+    {
+      "car_id": 4,
+      "team_id": "B",
+      "progress_mm": 30000,
+      "speed_mmps": 20000,
+      "control": "automatic"
+    }
+  ],
+  "commands": [
+    {
+      "tick": 0,
+      "car_id": 1,
+      "throttle_permille": 500,
+      "brake_permille": 0
+    },
+    {
+      "tick": 0,
+      "car_id": 3,
+      "throttle_permille": 500,
+      "brake_permille": 0
+    },
+    {
+      "tick": 119,
+      "car_id": 1,
+      "throttle_permille": 0,
+      "brake_permille": 400
+    }
+  ]
+}
