@@ -2,6 +2,8 @@
 
 ## 0.9.12.1 — Historical Model Refinement
 
+- Corrective gate fix: accept optional canonical positive fourth version component; keep major.minor series identity and closure enforcement. Six targeted tests; original failed run 46168177589 retained. Historical refinement unchanged.
+
 - Yellow-signal refinement: preserve original report and adverse team MAE; weighted empirical partial pooling by constructor/ordinal, select fixed strength grid (pooled,32,8,0) using nested chronological non-holdout folds, tie toward pooling. Empirical 10th–90th percentile bands, coverage, width and interval score. Reconcile original pooled/team point MAEs exactly. Known outer rounds explicitly development only, no fresh holdout or sporting promotion. Eight tests; same pinned F1DB source and existing CI. Candidate pending CI.
 
 ## 0.9.12 — Historical Strategy Validation

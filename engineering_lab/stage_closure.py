@@ -23,7 +23,9 @@ REVIEW={"scope","boundary_cases","regression","evidence","documentation","rollba
 ORDER=[f"0.{i}" for i in range(7,13)]+["1.0"]
 
 def series(version):
-    reg.require(reg.match(version,r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"),"version format")
+    # Three canonical release components; optional positive corrective revision.
+    # Series identity remains major.minor, including across corrective releases.
+    reg.require(reg.match(version,r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\.[1-9][0-9]*)?"),"version format")
     return ".".join(version.split(".")[:2])
 
 def successor(stage):

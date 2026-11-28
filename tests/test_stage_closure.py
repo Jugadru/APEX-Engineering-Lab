@@ -68,6 +68,35 @@ class ClosureTests(unittest.TestCase):
     def test_series_version(self):
         self.assertEqual(s.series("0.7.10"),"0.7")
         with self.assertRaises(ValueError): s.series("0.07.10")
+    def test_corrective_series_version(self):
+        for version,stage in (("0.9.12.1","0.9"),("0.9.12.2","0.9"),("0.9.12.10","0.9"),("0.10.0.1","0.10")):
+            self.assertEqual(s.series(version),stage)
+        for version in ("0.9.12.0","0.9.12.01","0.09.12.1","0.9.12.1.1","0.9.12.","0.9.12.-1","0.9.12.1rc1","0.9.12.1\n","0.9","0.9.012.1"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                s.series(version)
+    @patch("engineering_lab.stage_closure.version_at",side_effect=["0.9.12","0.9.12.1"])
+    @patch("engineering_lab.stage_closure.git",side_effect=[C,"README.md\0"])
+    def test_same_series_corrective(self,git,version):
+        self.assertEqual(s.transition(Path("."),M)["gate"],"SAME_SERIES_NO_CLOSURE_REQUIRED")
+    @patch("engineering_lab.stage_closure.version_at",side_effect=["0.9.12.1","0.9.12.2"])
+    @patch("engineering_lab.stage_closure.git",side_effect=[C,"audit/closures/0.8.json\0"])
+    def test_corrective_cannot_change_unrelated_closure(self,git,version):
+        with self.assertRaises(ValueError): s.transition(Path("."),M)
+    @patch("engineering_lab.stage_closure.version_at",side_effect=["0.9.12.1","0.11.0.1"])
+    @patch("engineering_lab.stage_closure.git",side_effect=[C,"README.md\0"])
+    def test_corrective_cannot_skip_series(self,git,version):
+        with self.assertRaises(ValueError): s.transition(Path("."),M)
+    @patch("engineering_lab.stage_closure.version_at",side_effect=["0.9.12.1","0.8.9.1"])
+    @patch("engineering_lab.stage_closure.git",side_effect=[C,"README.md\0"])
+    def test_corrective_cannot_downgrade_series(self,git,version):
+        with self.assertRaises(ValueError): s.transition(Path("."),M)
+    @patch("engineering_lab.stage_closure.version_at",side_effect=["0.9.12.1","0.10.0.1"])
+    @patch("engineering_lab.stage_closure.git",side_effect=[C,"README.md\0"])
+    @patch("engineering_lab.stage_closure.reg.read_json",side_effect=ValueError("missing closure"))
+    def test_corrective_transition_requires_closure(self,read,git,version):
+        with self.assertRaisesRegex(ValueError,"missing closure"):
+            s.transition(Path("."),M)
+        read.assert_called_once_with(Path("audit/closures/0.9.json"))
     @patch("engineering_lab.stage_closure.version_at",return_value="0.7.10")
     @patch("engineering_lab.stage_closure.subprocess.run")
     @patch("engineering_lab.stage_closure.git")
