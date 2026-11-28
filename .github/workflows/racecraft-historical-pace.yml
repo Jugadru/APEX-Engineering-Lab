@@ -35,10 +35,15 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_strategy_historical.py' -v
           python -m engineering_lab.strategy_historical --source f1db-source --output "$RUNNER_TEMP/strategy-historical.json"
+      - name: Evaluate nested historical refinement
+        run: |
+          python -m unittest discover -s tests -p 'test_strategy_historical_refinement.py' -v
+          python -m engineering_lab.strategy_historical_refinement --source f1db-source --output "$RUNNER_TEMP/strategy-refinement.json"
       - uses: actions/upload-artifact@v4
         with:
           name: historical-pace-holdout
           path: |
             ${{ runner.temp }}/pace.json
             ${{ runner.temp }}/strategy-historical.json
+            ${{ runner.temp }}/strategy-refinement.json
           retention-days: 14
