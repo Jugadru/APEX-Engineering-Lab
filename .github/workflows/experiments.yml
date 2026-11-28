@@ -105,6 +105,8 @@ jobs:
             --entry "$RUNNER_TEMP/risk" EXP-RISK-001 \
             --output "$RUNNER_TEMP/scientific-report.json" \
             --markdown "$RUNNER_TEMP/scientific-report.md"
+      - name: Strategic synthetic evidence gate
+        run: python3 -m engineering_lab.strategy_integration synthetic --directory "$RUNNER_TEMP" --revision "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/strategy-synthetic-gate.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -129,4 +131,5 @@ jobs:
             ${{ runner.temp }}/risk/
             ${{ runner.temp }}/scientific-report.json
             ${{ runner.temp }}/scientific-report.md
+            ${{ runner.temp }}/strategy-synthetic-gate.json
           retention-days: 7

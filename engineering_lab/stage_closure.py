@@ -19,6 +19,7 @@ REOPENED_REQUIRED=REQUIRED | {
 REOPENED_ADDITIONAL={
     ".github/workflows/racecraft-historical-pace.yml",
     ".github/workflows/native-engine-comparison.yml"}
+STRATEGIC_REQUIRED=REOPENED_REQUIRED | REOPENED_ADDITIONAL
 REVIEW={"scope","boundary_cases","regression","evidence","documentation","rollback"}
 ORDER=[f"0.{i}" for i in range(7,13)]+["1.0"]
 
@@ -42,6 +43,8 @@ def validate(m):
     reg.require(type(m["schema"]) is int and m["schema"]==1 and m["next_series"]==successor(m["series"]),"closure schema/sequence")
     reg.require(reg.sha40(m["candidate_sha"]) and reg.sha40(m["reviewed_main_sha"]) and m["candidate_sha"]!=m["reviewed_main_sha"],"distinct exact revisions")
     required=REQUIRED | ({".github/workflows/racecraft.yml"} if ORDER.index(m["series"])>=ORDER.index("0.8") else set())
+    if ORDER.index(m["series"])>=ORDER.index("0.9"):
+        required |= STRATEGIC_REQUIRED
     used=set()
     for key in ("candidate_runs","main_runs"):
         rows=m[key]

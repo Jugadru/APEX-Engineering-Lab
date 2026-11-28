@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.13 — Strategic Intelligence Integration Gate
+
+- Research-only split evidence gates in existing Experimental Engineering and Historical Pace workflows: exact synthetic registry criteria/configuration and 12 strategy experiments, historical source/negative evidence/digest/frozen model/aggregate score/bootstrap/ten scientific criteria reconciliation. Require all ten workflow paths for 0.9 and later closures, preserve previous manifests. Eight targeted tests; no gameplay adapter. Formal closure record follows exact candidate and main evidence.
+
 ## 0.9.12.3 — Historical Validation 2.0
 
 - Frozen four-model observed-lap pit hazard comparison. Rolling 2012-only selection of geometry or geometry/team model, frozen refit before opening pinned 2013 temporal holdout. Brier, log loss, fixed-bin ECE, reliability, paired race-cluster bootstrap; separate scientific criteria and technical contract. Ten unit tests, prior development digest, all prior reports preserved. No claim of optimal strategy, no sporting promotion. Candidate pending CI.
