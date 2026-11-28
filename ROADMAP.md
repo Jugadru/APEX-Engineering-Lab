@@ -62,8 +62,8 @@ Não altera Core 2, Hyper, Foundation ou Development Lab. Uma capacidade princip
 | 0.9.10 | Safety Car Strategy Intelligence | causal neutralization opportunity and shared box planning; homologated |
 | 0.9.11 | Strategy Risk & Uncertainty | exact weighted regret tails and three risk objectives; homologated |
 | 0.9.12 | Historical Strategy Validation | pinned 2012 pit interval chronological observational holdout; homologated contract, adverse model result |
-| 0.9.12.1 | Historical Model Refinement | nested chronological partial pooling and empirical prediction intervals; candidate |
-| 0.9.12.2 | Historical Data Intelligence | source and coverage audit for richer race context; planned |
+| 0.9.12.1 | Historical Model Refinement | nested chronological partial pooling and empirical prediction intervals; homologated contract, adverse model result |
+| 0.9.12.2 | Historical Data Intelligence | pinned results and circuit metadata, observed-lap risk set with quarantine and reserved 2013 metadata; candidate |
 | 0.9.12.3 | Historical Validation 2.0 | independent prospective/held-out evidence if available; planned |
 | 0.9.13 | Strategic Intelligence Integration Gate | audit evidence and scope, no automatic sporting promotion |
 | 0.10.0 | Simulation Laboratory | cenário parametrizado e comparação determinística |
