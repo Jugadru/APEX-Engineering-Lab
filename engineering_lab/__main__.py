@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 from . import registry as reg
 from . import provenance as prov
-from . import research_cli, code_cli, private_metadata, debug_cli, experimental_cli, stage_closure, simulation_foundation, simulation_builder
+from . import research_cli, code_cli, private_metadata, debug_cli, experimental_cli, stage_closure, simulation_foundation, simulation_builder, simulation_runner
 
 def demo(root):
     root.mkdir(mode=0o700)
@@ -50,10 +50,13 @@ def main():
     stage_closure.add_commands(sub)
     simulation_foundation.add_commands(sub)
     simulation_builder.add_commands(sub)
+    simulation_runner.add_commands(sub)
     args = parser.parse_args()
     try:
         if args.action.startswith("closure-"):
             result=stage_closure.cli(args)
+        elif args.action.startswith("simulation-execut"):
+            result=simulation_runner.run(args)
         elif args.action.startswith("simulation-build"):
             result=simulation_builder.run(args)
         elif args.action.startswith("simulation-"):
