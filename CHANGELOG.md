@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.6 — Monte Carlo Race Simulation
+
+- Bounded domain-separated SHA-256 pseudo-random scenario ensemble, frozen manifest hash, four paired policies per sample including predictive conservative. Preserve 29 original strict baseline criteria and add eight technical execution/coverage criteria; retain sample-level adverse outcomes and exact descriptive distributions. Ten tests, two four-sample QA fixtures. No calibrated probability, sporting promotion or policy winner. Candidate pending CI.
+
 ## 0.10.5.2 — Predictive Collision Avoidance
 
 - Separate predictive conservative focal profile; frozen simultaneous proposals, front/rear TTC, soft following target, hard geometric gap constraints, nominal rate-limited deceleration and explicit infeasibility/emergency exceptions. Independent binary-search reference, preserve all three legacy trajectories and contact evidence. Ten new criteria including zero new focal contacts and no increase in global onsets, nine tests and two original QA scenarios. No physical collision response or safety claim. Candidate pending CI.

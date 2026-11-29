@@ -67,6 +67,10 @@ jobs:
       - run: python -m engineering_lab simulation-predictive-check --config research/simulation-competition-dry.json --registry "$RUNNER_TEMP/apex-pred-dry" --id EXP-PRED-DRY
       - run: python -m engineering_lab simulation-predictive --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --config research/simulation-competition-wet.json --registry "$RUNNER_TEMP/apex-pred-wet" --id EXP-PRED-WET
       - run: python -m engineering_lab simulation-predictive-check --config research/simulation-competition-wet.json --registry "$RUNNER_TEMP/apex-pred-wet" --id EXP-PRED-WET
+      - run: python -m engineering_lab simulation-monte-carlo --source "$RUNNER_TEMP/apex-sim-foundation" --source-id EXP-SIM-001 --config research/simulation-monte-carlo-dry.json --registry "$RUNNER_TEMP/apex-mc-dry" --id EXP-MC-DRY
+      - run: python -m engineering_lab simulation-monte-carlo-check --config research/simulation-monte-carlo-dry.json --registry "$RUNNER_TEMP/apex-mc-dry" --id EXP-MC-DRY
+      - run: python -m engineering_lab simulation-monte-carlo --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --config research/simulation-monte-carlo-wet.json --registry "$RUNNER_TEMP/apex-mc-wet" --id EXP-MC-WET
+      - run: python -m engineering_lab simulation-monte-carlo-check --config research/simulation-monte-carlo-wet.json --registry "$RUNNER_TEMP/apex-mc-wet" --id EXP-MC-WET
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -84,4 +88,6 @@ jobs:
             ${{ runner.temp }}/apex-audit-wet/
             ${{ runner.temp }}/apex-pred-dry/
             ${{ runner.temp }}/apex-pred-wet/
+            ${{ runner.temp }}/apex-mc-dry/
+            ${{ runner.temp }}/apex-mc-wet/
           retention-days: 14
