@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.5.1 — Contact Audit
+
+- Preserve 0.10.5 policy traces and adverse result; independent exact periodic boundary-time audit of focal contact pairs, onsets versus pre-existing overlap and rear-manual advance infeasibility. Four additional criteria and six targeted tests; separate evidence profile, no changes to movement or policy. Physical safety NOT_ESTABLISHED. Candidate pending CI.
+
 ## 0.10.5 — Strategy Competition
 
 - Paired conservative/balanced/aggressive focal-car pace policies with unchanged opponents, scenario and event calendar. Existing event runner and independent reference reused; balanced exact legacy baseline, 15 criteria, 13 tests, two QA fixtures and immutable evidence. Compare distance, speed, pedal exposure, limits and contact diagnostics; no pit strategy or calibrated risk. Candidate pending CI.
