@@ -1,11 +1,14 @@
 """REV6 experiments; the old 45 acceptance criteria remain unchanged."""
 import json
 import unittest
+from time import perf_counter_ns
 from engineering_lab import simulation_coupled as c
 from engineering_lab import simulation_reachability as reach
 from engineering_lab import simulation_runner as runner
 from engineering_lab import simulation_foundation as base
-from test_simulation_independent_trajectory import fixture
+from test_simulation_independent_trajectory import fixture, pair_ticks, ROOT
+from engineering_lab import simulation_monte_carlo as mc, simulation_builder as builder
+from engineering_lab import registry as reg
 
 class ReachGuardTests(unittest.TestCase):
     def test_discrete_closure_independent_loop(self):
@@ -50,3 +53,26 @@ class ReachGuardTests(unittest.TestCase):
         self.assertGreater(sudden["metrics"]["envelope_conflicts"],0)
         self.assertGreater(sudden["metrics"]["flag"],0)
         self.assertGreaterEqual(sudden["certificates"][0]["speed_after"],sudden["certificates"][0]["low"])
+
+    def test_frozen_reach_guard(self):
+        dry=reg.read_json(ROOT/"simulation-foundation.json")
+        wet,_=builder.build(reg.read_json(ROOT/"simulation-builder.json"))
+        report=[]
+        for group,scenario in (("dry",dry),("wet",wet)):
+            cfg=reg.read_json(ROOT/("simulation-monte-carlo-"+group+".json"))
+            for row in mc.generate(scenario,cfg):
+                t0=perf_counter_ns()
+                old=c.evaluate(row,variant="rear_reach")
+                t1=perf_counter_ns()
+                new=c.evaluate(row,variant="reach_guard")
+                t2=perf_counter_ns()
+                self.assertEqual(pair_ticks(row,"rear_reach"),pair_ticks(row,"reach_guard"))
+                self.assertEqual(new["trace_sha256"],new["reference_sha256"])
+                for key in ("pair_ticks","replay","manual","bounds","oracle","invariants",
+                            "flag","envelope_conflicts","physical_envelope_violations",
+                            "search_mismatches","non_green_forward_crossings"):
+                    self.assertEqual(new["metrics"][key],0,(group,row["index"],key))
+                report.append(dict(group=group,index=row["index"],baseline_ns=t1-t0,
+                                   candidate_ns=t2-t1,baseline=old,candidate=new))
+        self.assertEqual(len(report),8)
+        print("LATERAL_REACH_GUARD_FROZEN "+json.dumps(report,sort_keys=True),flush=True)

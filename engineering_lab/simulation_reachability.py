@@ -31,8 +31,8 @@ def rear_certificates(rows,focal,length,width,weather,horizon_ms=2500):
         # One mm conservative allowance for independent endpoint rounding.
         impossible=blocked and residual<=(collision.LONG-1)*1000
         out.append(dict(peer=peer[0],gap_mm=gap,closing_mmps=closing,
-                        max_accel_mmps2=accel,closure_micromm=closure,
-                        residual_micromm=residual,lateral_blocked=blocked,
+                        max_accel_mmps2=accel,closure_um=closure,
+                        residual_um=residual,lateral_blocked=blocked,
                         classification="CONTACT_UNAVOIDABLE_IN_PROJECTION" if impossible
                         else "NOT_RULED_OUT"))
     return out
