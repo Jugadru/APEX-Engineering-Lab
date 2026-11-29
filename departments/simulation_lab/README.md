@@ -1,6 +1,6 @@
 # Simulation Laboratory
 
-**Estado:** 0.10.3 homologada (PR #79 11/11, main 82cbbc1 10/10); 0.10.4 candidata; eventos sintéticos programados.
+**Estado:** 0.10.4 homologada (PR #80 11/11, main 60f90c5 10/10); 0.10.5 candidata; comparação pareada de ritmo.
 
 ## Mandato
 
@@ -57,4 +57,13 @@ Questão: eventos programados por tick podem mudar o estado observado sem anteci
 ```sh
 python -m engineering_lab simulation-events --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --calendar research/simulation-events-wet.json --registry /tmp/apex-events-new --id EXP-EVENTS-001
 python -m engineering_lab simulation-events-check --calendar research/simulation-events-wet.json --registry /tmp/apex-events-new --id EXP-EVENTS-001
+```
+
+## 0.10.5 — Strategy Competition
+
+Pergunta pré-declarada: comparar três políticas de ritmo de um carro automático sob os mesmos estados iniciais, seed, calendário e políticas dos adversários sem modificar o baseline? Hipótese: replay exato por política, aplicação correta e balanced idêntico ao perfil de eventos v0.10.4. REF-105/IDEA-033/034/040, nomenclatura strategy_risk da 0.9.11; não transplanta custos de pit ou probabilidades. Política conservadora: pedal seco/molhado 350/250 por mil, margem 10301 mm; equilibrada: 500/350, margem 5301; agressiva: 750/550, margem 5301. Parâmetros sintéticos pré-fixados, não calibrados. Focal automático explícito, demais carros mantêm políticas anteriores e reagem ao focal; contrafactuais pareados, não três políticas simultâneas no mesmo grid. Manual e flags preservados. Até 240 ticks para este perfil; demais limites intactos. Quatro critérios base + sete multiagente/eventos mantidos; soma de contagens de erro por política, ticks_executed mínimo dos três; quatro adicionais policy_application_mismatches=0, policy_tick_mismatches=0, policy_runs_completed=3, balanced_baseline_mismatches=0. Hash por política, artefato inclui três observações e comparações assinadas contra balanced, configuração ligada ao plano. Métricas descritivas: distância focal, velocidade final, pedal solicitado acumulado, passos limitados, soma de quedas de velocidade, contatos; proxies não representam combustível, pneus, dano ou risco probabilístico. Sem vencedor universal ou ranking esportivo. 13 testes e QA 3.10/3.13 nos dois fixtures anteriores com focal 2, 120 ticks por política, cinco eventos cada. Preservar falhas e replays, não alterar critérios após observar resultados. Sem FULL, jogo, Hyper ou promoção. Rollback: reverter PR isolada.
+
+```sh
+python -m engineering_lab simulation-competition --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --config research/simulation-competition-wet.json --registry /tmp/apex-comp-new --id EXP-COMP-001
+python -m engineering_lab simulation-competition-check --config research/simulation-competition-wet.json --registry /tmp/apex-comp-new --id EXP-COMP-001
 ```

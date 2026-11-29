@@ -33,7 +33,7 @@ def contacts(previous,current,length):
             pairs.append([a[0],b[0]])
     return pairs
 
-def frames(s,timeline=None):
+def frames(s,timeline=None,policy=None):
     state=run0.initial(s);dt=s["tick_ms"];length=s["track_length_mm"]
     commands={(c["tick"],c["car_id"]):c for c in s["commands"]}
     for tick in range(s["ticks"]):
@@ -44,13 +44,15 @@ def frames(s,timeline=None):
             ident,pos,speed,distance,rem,crossings,count=row
             lead=nearest(snap,ident)
             cmd=commands.get((tick,ident));a,b=run0.pedals(c,cmd,weather)
+            focal=policy is not None and ident==policy[0] and c["control"]=="automatic"
+            if focal:a=policy[1] if weather=="dry" else policy[2]
             num=(6000*a-10000*b)*dt
             proposed=max(0,min(120000,speed+(abs(num)//1000000)*(1 if num>=0 else -1)))
             speed=proposed;budget=None
             if c["control"]=="automatic":
                 speed=min(speed,{"green":120000,"yellow":30000,"safety_car":20000}[flag])
             if c["control"]=="automatic" and lead is not None:
-                budget=max(0,lead[0]-CLEARANCE)
+                budget=max(0,lead[0]-(policy[3] if focal else CLEARANCE))
                 speed=min(speed,max(0,((budget+1)*1000-1-rem)//dt))
             delta,rest=divmod(speed*dt+rem,1000)
             laps,pos=divmod(pos+delta,length)
@@ -60,7 +62,7 @@ def frames(s,timeline=None):
         yield frame if timeline is None else frame+([weather,flag,events],)
         state=out
 
-def reference(s,timeline=None):
+def reference(s,timeline=None,policy=None):
     # Separate absolute distance accumulation, rational speed update, exhaustive forward-gap scan.
     dt=s["tick_ms"];length=s["track_length_mm"]
     commands={c["car_id"]:{} for c in s["cars"]}
@@ -76,13 +78,15 @@ def reference(s,timeline=None):
             lead=options[0] if options else None
             cmd=commands[ident].get(tick)
             a,b=(cmd or (0,0)) if c["control"]=="manual" else ((500,0) if weather=="dry" else (350,0))
+            focal=policy is not None and ident==policy[0] and c["control"]=="automatic"
+            if focal:a=policy[2] if weather=="wet" else policy[1]
             proposed=min(120000,max(0,speed+int(Fraction((6*a-10*b)*dt,1000))))
             speed=proposed;budget=None
             if c["control"]=="automatic":
                 if flag=="yellow":speed=min(speed,30000)
                 elif flag=="safety_car":speed=min(speed,20000)
             if c["control"]=="automatic" and lead is not None:
-                budget=max(0,lead[0]-5301)
+                budget=max(0,lead[0]-(policy[3] if focal else 5301))
                 # Binary search greatest legal integer velocity, not the candidate closed form.
                 lo,hi=0,speed
                 while lo<hi:
@@ -105,7 +109,7 @@ def reference(s,timeline=None):
         yield frame if timeline is None else frame+([weather,flag,events],)
         state=out
 
-def evaluate(s,timeline=None,reference_timeline=None,expected_events=None):
+def evaluate(s,timeline=None,reference_timeline=None,expected_events=None,policy=None):
     s=base.normalize(s);validate(s)
     prev=run0.initial(s);last=prev;trace=[];reference_trace=[];first=None
     metrics={k:0 for k in ("ticks_executed","invalid_commands","replay_mismatches","state_invariant_violations",*CRITERIA)}
@@ -116,8 +120,14 @@ def evaluate(s,timeline=None,reference_timeline=None,expected_events=None):
     if event_mode:
         metrics.update(event_state_mismatches=0,event_count_mismatches=0,flag_cap_violations=0)
         diagnostics.update(events_applied=0,wet_ticks=0,yellow_ticks=0,safety_car_ticks=0,green_ticks=0,flag_limited_steps=0)
-    candidate=frames(s,timeline) if event_mode else frames(s)
-    oracle=reference(s,reference_timeline) if event_mode else reference(s)
+    reg.require(policy is None or event_mode,"policy requires event timeline")
+    if policy is not None:
+        metrics["policy_application_mismatches"]=0
+        diagnostics.update(focal_limited_steps=0,focal_speed_drop_mmps=0,focal_pedal_permille_ticks=0,focal_contact_pair_ticks=0)
+        candidate=frames(s,timeline,policy);oracle=reference(s,reference_timeline,policy)
+    else:
+        candidate=frames(s,timeline) if event_mode else frames(s)
+        oracle=reference(s,reference_timeline) if event_mode else reference(s)
     for left,right in zip_longest(candidate,oracle):
         if left is not None:
             tick,rows,decisions,hits=left[:4]
@@ -130,12 +140,23 @@ def evaluate(s,timeline=None,reference_timeline=None,expected_events=None):
             metrics["state_invariant_violations"]+=int(tick!=metrics["ticks_executed"])+run0.violations(s,prev,rows,tick)
             initial_hits=contacts(prev,prev,s["track_length_mm"])
             diagnostics["swept_contact_pair_ticks"]+=len(hits)
+            if policy is not None:diagnostics["focal_contact_pair_ticks"]+=sum(policy[0] in h for h in hits)
             diagnostics["new_contact_pair_ticks"]+=sum(h not in initial_hits for h in hits)
             for c,old,new,d in zip(s["cars"],prev,rows,decisions):
                 ident,lead,proposed,budget,speed=d
                 diagnostics["observed_leader_steps"]+=int(lead is not None)
                 diagnostics["automatic_limited_steps"]+=int(speed<proposed)
                 diagnostics["manual_steps"]+=int(c["control"]=="manual")
+                if policy is not None and c["control"]=="automatic":
+                    focal=ident==policy[0]
+                    pedal=(policy[1] if weather=="dry" else policy[2]) if focal else (500 if weather=="dry" else 350)
+                    expected=min(120000,old[2]+6*pedal*s["tick_ms"]//1000)
+                    expected_budget=None if lead is None else max(0,lead[0]-(policy[3] if focal else CLEARANCE))
+                    metrics["policy_application_mismatches"]+=int(proposed!=expected or budget!=expected_budget)
+                    if focal:
+                        diagnostics["focal_limited_steps"]+=int(speed<proposed)
+                        diagnostics["focal_speed_drop_mmps"]+=max(0,old[2]-new[2])
+                        diagnostics["focal_pedal_permille_ticks"]+=pedal
                 if event_mode and c["control"]=="automatic":
                     cap={"green":120000,"yellow":30000,"safety_car":20000}[flag]
                     metrics["flag_cap_violations"]+=int(new[2]>cap)

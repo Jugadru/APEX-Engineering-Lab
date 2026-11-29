@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.5 — Strategy Competition
+
+- Paired conservative/balanced/aggressive focal-car pace policies with unchanged opponents, scenario and event calendar. Existing event runner and independent reference reused; balanced exact legacy baseline, 15 criteria, 13 tests, two QA fixtures and immutable evidence. Compare distance, speed, pedal exposure, limits and contact diagnostics; no pit strategy or calibrated risk. Candidate pending CI.
+
 ## 0.10.4 — Race Event Simulation
 
 - Frozen per-tick weather and global experimental flag calendar over multi-agent runner. Canonical event ordering, independent cursor/prefix reference, exact event application and replay, explicit automatic speed caps and unchanged manual commands. Eleven frozen criteria, 13 targeted tests and two QA scenario calendars. Legacy profiles retain defaults and frame shape; no physical Safety Car, VSC or sporting promotion. Candidate pending CI.
