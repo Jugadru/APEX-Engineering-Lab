@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.6.1 — Predictive Robustness
+
+- Reproduce adverse sample and preserve all frozen ensemble outcomes. Classify geometric, actuation/flag and nominal-only infeasibility, exact manual squeeze certificate and early constant-speed warning; independently reconcile focal contacts and traces. Compare an unpromoted full-throttle reserve challenger with paired reference. Eight extra technical criteria, seven tests, both frozen ensembles in QA. No collision avoidance guarantee, no manual overrides or physical promotion. Candidate pending CI.
+
 ## 0.10.6 — Monte Carlo Race Simulation
 
 - Bounded domain-separated SHA-256 pseudo-random scenario ensemble, frozen manifest hash, four paired policies per sample including predictive conservative. Preserve 29 original strict baseline criteria and add eight technical execution/coverage criteria; retain sample-level adverse outcomes and exact descriptive distributions. Ten tests, two four-sample QA fixtures. No calibrated probability, sporting promotion or policy winner. Candidate pending CI.
