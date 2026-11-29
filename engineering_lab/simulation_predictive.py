@@ -126,11 +126,12 @@ def oracle(s,state,out,decisions,weather,flag,policy):
     decisions[i][4]=speed
     return detail
 
-def evaluate(s,config):
+def evaluate(s,config,controller=None,reference_controller=None):
     s=base.normalize(s);config=competition.normalize(config,s)
     focal=config["focal_car_id"];c=config["calendar"];policy=(focal,*competition.POLICIES["conservative"])
-    stream=agents.frames(s,events.timeline(s,c),policy,candidate)
-    reference=agents.reference(s,events.reference_timeline(s,c),policy,oracle)
+    reg.require((controller is None)==(reference_controller is None),"paired controllers required")
+    stream=agents.frames(s,events.timeline(s,c),policy,candidate if controller is None else controller)
+    reference=agents.reference(s,events.reference_timeline(s,c),policy,oracle if reference_controller is None else reference_controller)
     previous=runner.initial(s);trace=[];ref=[];first=None;last=previous
     commands={(c["tick"],c["car_id"]):c for c in s["commands"]}
     count=dict(ticks=0,replay=0,invariants=0,manual=0,bounds=0,contact_oracle=0,events=0,

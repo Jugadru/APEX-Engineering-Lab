@@ -74,7 +74,8 @@ Não altera Core 2, Hyper, Foundation ou Development Lab. Uma capacidade princip
 | 0.10.5 | Strategy Competition | paired focal-car pace policies with event baseline and diagnostics; homologated with adverse observation |
 | 0.10.5.1 | Contact Audit | exact onset, pair reconciliation, rear-manual infeasibility diagnostic; homologated |
 | 0.10.5.2 | Predictive Collision Avoidance | focal longitudinal soft target, hard separation, explicit infeasibility and paired comparison; homologated on original fixtures |
-| 0.10.6 | Monte Carlo Race Simulation | precommitted paired synthetic ensemble, four policies, retained adverse outcomes; candidate |
+| 0.10.6 | Monte Carlo Race Simulation | precommitted paired synthetic ensemble, four policies, retained adverse outcomes; homologated |
+| 0.10.6.1 | Predictive Robustness | explicit infeasibility causes, manual corridor certificates and bounded throttle-reserve challenger; candidate |
 | 0.10.7 | Historical Scenario Replay | planned: source-bound observational context |
 | 0.10.8 | Simulation Sensitivity Analysis | planned: bounded sensitivity |
 | 0.10.9 | Simulation Diagnostics | planned: evidence and failure localization |
