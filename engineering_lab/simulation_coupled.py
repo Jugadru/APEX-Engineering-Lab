@@ -14,6 +14,7 @@ from . import racecraft_collision as collision, racecraft_core as core
 from . import racecraft_space as space, registry as reg
 from . import simulation_speed_search as search
 from . import simulation_reachability as reach
+from . import simulation_lateral_lattice as lattice
 
 PROFILE=lat.maneuver_steps()
 LIMITATIONS=__doc__
@@ -44,21 +45,22 @@ def return_clear(rows,focal,length,horizon_ms=2500):
     return True
 
 class Maneuver:
-    def __init__(self,side=1,width=5000):
+    def __init__(self,side=1,width=5000,adaptive=False):
         reg.require(type(side) is int and side in (-1,1) and type(width) is int and 1200<=width<=15000,"geometry")
         self.side=side; self.width=width; self.phase="center"
+        self.profile=lattice.profile(width) if adaptive else (PROFILE if width>=lat.TARGET+1200 else ())
         self.offset=self.step=self.index=0
         self.starts=self.returns=0
     def advance(self,warning,clear,flag,emergency=False):
-        if self.phase=="center" and warning and (flag=="green" or emergency) and self.starts==0 and self.width>=lat.TARGET+1200:
+        if self.phase=="center" and warning and (flag=="green" or emergency) and self.starts==0 and self.profile:
             self.phase="escape";self.index=0;self.starts+=1
         elif self.phase=="hold" and clear and flag=="green" and not warning:
             self.phase="return";self.index=0;self.returns+=1
         step=0
         if self.phase in ("escape","return"):
             sign=self.side if self.phase=="escape" else -self.side
-            step=sign*PROFILE[self.index];self.index+=1
-            if self.index==len(PROFILE):
+            step=sign*self.profile[self.index];self.index+=1
+            if self.index==len(self.profile):
                 self.phase="hold" if self.phase=="escape" else "done"
         self.offset+=step;self.step=step
         return step
@@ -77,10 +79,10 @@ def swept(snap,previous,rows,focal,offset,speed,dt,reference=False):
     return result
 
 def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
-    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare","rear_reach","reach_guard"),"challenger variant")
+    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare","rear_reach","reach_guard","adaptive_lattice"),"challenger variant")
     focal=cfg["focal_car_id"];dt=s["tick_ms"];length=s["track_length_mm"]
     reg.require(dt==50,"50 ms experiment")
-    maneuver=Maneuver(side,width)
+    maneuver=Maneuver(side,width,adaptive=variant=="adaptive_lattice")
     reserve_episode=None
     def control(s,previous,rows,decisions,weather,flag,policy):
         nonlocal reserve_episode
@@ -104,8 +106,8 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
         # the physical envelope and all actual sporting caps.
         narrow_reserve=variant=="rear_reach" and rear and flag=="green" and width<lat.TARGET+1200
         reach_evidence=[]
-        if variant=="reach_guard":
-            narrow=flag=="green" and width<lat.TARGET+1200 and rear
+        if variant in ("reach_guard","adaptive_lattice"):
+            narrow=flag=="green" and not maneuver.profile and rear
             if narrow:
                 reach_evidence=reach.rear_certificates(previous,focal,length,width,weather)
                 # Latch the decision for a continuous observed warning episode.
@@ -136,13 +138,13 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
         low=upper if infeasible else lo
         # Physical-first challenger: preserve the real cap and its violation
         # in telemetry instead of silently teleporting speed to the cap.
-        if variant=="reach_guard" and infeasible:
+        if variant in ("reach_guard","adaptive_lattice") and infeasible:
             low=upper=lo
         desired=proposal if flag=="green" and min(abs(old_offset),abs(offset))>collision.LAT else legacy
         # REV4 challenger: approach SC speed only during observed yellow.
         # Actual caps and envelope are unchanged; collision minimization
         # outranks this soft pace target. No future calendar access.
-        if variant in ("yellow_prepare","rear_reach","reach_guard") and flag=="yellow":
+        if variant in ("yellow_prepare","rear_reach","reach_guard","adaptive_lattice") and flag=="yellow":
             desired=min(desired,pred.CAPS["safety_car"])
         if narrow_reserve:
             target=search.rear_reach_target(previous,focal,length)
@@ -169,7 +171,7 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
             detail.update(rear_warning=rear,flag_cap=flag_cap,pedal_cap=pedal_cap,
                 pre_crossing_cap=pre_crossing_cap,search_contacts=predicted_contacts,
                 conflict_cause=("flag_or_precaution" if flag_cap<lo else "pedal" if pedal_cap<lo else "order") if infeasible else None)
-        if variant=="reach_guard":
+        if variant in ("reach_guard","adaptive_lattice"):
             detail.update(reach_certificates=reach_evidence, reserve_episode=reserve_episode,
                           physical_first_override=infeasible)
         return pred.install(s,previous,rows,decisions,i,speed,detail)
@@ -188,7 +190,7 @@ def evaluate(row,side=1,width=5000,variant="original"):
                new_global_contacts=0,changed_speed_ticks=0,non_green_forward_crossings=0)
     first=None;last_d=None;onset=None
     certificates=[];search_errors=0;emergency_starts=0;last_starts=0;last_flag="green"
-    if variant=="reach_guard":
+    if variant in ("reach_guard","adaptive_lattice"):
         count["physical_envelope_violations"]=0
         count["projected_unreachable_ticks"]=0
     for left,right in zip_longest(stream(s,cfg,False,side,width,variant),stream(s,cfg,True,side,width,variant)):
@@ -206,7 +208,7 @@ def evaluate(row,side=1,width=5000,variant="original"):
              or (lo,hi)!=(d["low"],d["high"]) or d["conflict"]!=(lo>min(hi,d["cap"]))
              or (not d["conflict"] and not lo<=own[2]<=hi))
         count["envelope_conflicts"]+=int(d["conflict"])
-        if variant=="reach_guard":
+        if variant in ("reach_guard","adaptive_lattice"):
             count["physical_envelope_violations"]+=int(not lo<=own[2]<=hi)
             count["projected_unreachable_ticks"]+=int(any(e["classification"]=="CONTACT_UNAVOIDABLE_IN_PROJECTION" for e in d["reach_certificates"]))
         count["changed_speed_ticks"]+=int(own[2]!=d["legacy_speed"])
