@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "seed": 20261130,
+  "samples": 4,
+  "baseline": {
+    "schema": 1,
+    "focal_car_id": 2,
+    "calendar": {
+      "schema": 1,
+      "events": [
+        {
+          "tick": 20,
+          "kind": "weather",
+          "value": "dry"
+        },
+        {
+          "tick": 30,
+          "kind": "flag",
+          "value": "yellow"
+        },
+        {
+          "tick": 50,
+          "kind": "flag",
+          "value": "safety_car"
+        },
+        {
+          "tick": 80,
+          "kind": "weather",
+          "value": "wet"
+        },
+        {
+          "tick": 90,
+          "kind": "flag",
+          "value": "green"
+        }
+      ]
+    }
+  }
+}
