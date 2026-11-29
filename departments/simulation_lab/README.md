@@ -1,6 +1,6 @@
 # Simulation Laboratory
 
-**Estado:** 0.10.2 homologada (PR #78 11/11, main a9711d1 10/10); 0.10.3 candidata; interação longitudinal sintética.
+**Estado:** 0.10.3 homologada (PR #79 11/11, main 82cbbc1 10/10); 0.10.4 candidata; eventos sintéticos programados.
 
 ## Mandato
 
@@ -48,4 +48,13 @@ Questão pré-declarada: decisões longitudinais simultâneas com observações 
 ```sh
 python -m engineering_lab simulation-agents --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --registry /tmp/apex-agents-new --id EXP-AGENTS-001
 python -m engineering_lab simulation-agents-check --registry /tmp/apex-agents-new --id EXP-AGENTS-001
+```
+
+## 0.10.4 — Race Event Simulation
+
+Questão: eventos programados por tick podem mudar o estado observado sem antecipação e com replay exato? Baseline: perfil multiagente 0.10.3 sem eventos, referência independente por prefixo e aritmética racional já existente. REF-105/IDEA-033/034/040, conceito de neutralização da estratégia 0.9.10; código original, sem fonte externa nova. Calendário schema 1, até 128 eventos, tick zero-based 0..ticks-1; um evento por canal/tick, rejeita transição redundante, ordenação canônica (tick,kind). Estado inicial clima do cenário e green; aplica eventos no início do tick, persistem até próxima transição. Weather dry/wet muda apenas pedal automático já existente; flag green/yellow/safety_car limita velocidade automática instantânea a 120000/30000/20000 mm/s antes do orçamento de avanço. Controle manual não recebe veto, sem enforcement esportivo, sem fila física de Safety Car ou VSC; cap instantâneo não é frenagem. 1000 ticks e demais limites anteriores. Cursor candidato vs scan independente de prefixo; frame inclui estado e eventos aplicados; calendário vinculado ao plano por SHA-256 e registrado no artefato. Check exige calendário fornecido, normalizado e idêntico ao plano; sem alteração de fontes nem de critérios antigos. Onze critérios congelados: oito anteriores mais event_state_mismatches, event_count_mismatches e flag_cap_violations zero; contagens de contato continuam diagnósticas. 13 testes, incluindo evento zero, simultâneo, inválido, futuro, falha injetada, replay e legado. Fixtures 4 seco/24 molhado, 120 ticks, 5 eventos cada, transições clima 20 e 80, flags yellow 30, safety_car 50 e green 90. Sem execução de jogo, FULL, classificação, física calibrada ou promoção. Rollback: reverter PR isolada e preservar evidências.
+
+```sh
+python -m engineering_lab simulation-events --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --calendar research/simulation-events-wet.json --registry /tmp/apex-events-new --id EXP-EVENTS-001
+python -m engineering_lab simulation-events-check --calendar research/simulation-events-wet.json --registry /tmp/apex-events-new --id EXP-EVENTS-001
 ```
