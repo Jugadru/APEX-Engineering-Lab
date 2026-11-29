@@ -38,3 +38,7 @@ jobs:
 
       - run: python -m engineering_lab simulation-freeze --scenario research/simulation-foundation.json --registry "$RUNNER_TEMP/apex-sim-foundation" --id EXP-SIM-001
       - run: python -m engineering_lab simulation-check --registry "$RUNNER_TEMP/apex-sim-foundation" --id EXP-SIM-001
+
+      - run: python -m engineering_lab simulation-build --recipe research/simulation-builder.json --registry "$RUNNER_TEMP/apex-sim-builder" --id EXP-BUILDER-001
+      - run: python -m engineering_lab simulation-build-check --registry "$RUNNER_TEMP/apex-sim-builder" --id EXP-BUILDER-001
+      - run: python -m engineering_lab simulation-check --registry "$RUNNER_TEMP/apex-sim-builder" --id EXP-BUILDER-001

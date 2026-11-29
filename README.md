@@ -2,7 +2,7 @@
 
 Autonomous scientific research, experimental engineering, algorithm development and computational intelligence infrastructure for the APEX Motorsport ecosystem.
 
-**v0.10.0 — Simulation Laboratory Foundation (candidate)**
+**v0.10.1 — Scenario Builder (candidate)**
 
 Laboratório de P&D independente do motor oficial e do Development Lab. Pesquisa científica, modelos isolados, comparação de algoritmos e evidência reproduzível. Não é outro motor nem outro sistema de homologação.
 
@@ -24,7 +24,7 @@ O demo executa uma hipótese aritmética sintética, não uma corrida. Cria plan
 - [Roadmap](ROADMAP.md): sequência de capacidades, sem substituir os roadmaps Core 2/Hyper.
 - [Departamentos](departments/README.md): 12 áreas e critérios.
 - [Encerramento de série](docs/STAGE_CLOSURE.md): auditoria obrigatória e gate de transição.
-- [Simulation Laboratory](departments/simulation_lab/README.md): bounded scenario and frozen plan contract; no runner yet.
+- [Simulation Laboratory](departments/simulation_lab/README.md): bounded canonical scenario generation and frozen plan; no runner yet.
 - [Strategy Research Lab](departments/strategy_lab/README.md): bounded causal heuristic and Monte Carlo comparison.
 - [Racecraft Research Lab](docs/RACECRAFT_RESEARCH.md): frozen observations and independent tactical research.
 - [Physics Research Lab](docs/PHYSICS_RESEARCH.md): independent SI models and verification.
