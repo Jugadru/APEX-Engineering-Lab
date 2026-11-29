@@ -33,19 +33,22 @@ def contacts(previous,current,length):
             pairs.append([a[0],b[0]])
     return pairs
 
-def frames(s):
+def frames(s,timeline=None):
     state=run0.initial(s);dt=s["tick_ms"];length=s["track_length_mm"]
     commands={(c["tick"],c["car_id"]):c for c in s["commands"]}
     for tick in range(s["ticks"]):
+        weather,flag,events=next(timeline) if timeline is not None else (s["initial_weather"],"green",[])
         snap=core.Snapshot.from_rows(tick,length,5000,[core.row(r[0],r[1],0,r[2]) for r in state])
         out=[];decisions=[]
         for c,row in zip(s["cars"],state):
             ident,pos,speed,distance,rem,crossings,count=row
             lead=nearest(snap,ident)
-            cmd=commands.get((tick,ident));a,b=run0.pedals(c,cmd,s["initial_weather"])
+            cmd=commands.get((tick,ident));a,b=run0.pedals(c,cmd,weather)
             num=(6000*a-10000*b)*dt
             proposed=max(0,min(120000,speed+(abs(num)//1000000)*(1 if num>=0 else -1)))
             speed=proposed;budget=None
+            if c["control"]=="automatic":
+                speed=min(speed,{"green":120000,"yellow":30000,"safety_car":20000}[flag])
             if c["control"]=="automatic" and lead is not None:
                 budget=max(0,lead[0]-CLEARANCE)
                 speed=min(speed,max(0,((budget+1)*1000-1-rem)//dt))
@@ -53,10 +56,11 @@ def frames(s):
             laps,pos=divmod(pos+delta,length)
             out.append((ident,pos,speed,distance+delta,rest,crossings+laps,count+int(cmd is not None)))
             decisions.append([ident,list(lead) if lead is not None else None,proposed,budget,speed])
-        yield tick+1,out,decisions,contacts(state,out,length)
+        frame=(tick+1,out,decisions,contacts(state,out,length))
+        yield frame if timeline is None else frame+([weather,flag,events],)
         state=out
 
-def reference(s):
+def reference(s,timeline=None):
     # Separate absolute distance accumulation, rational speed update, exhaustive forward-gap scan.
     dt=s["tick_ms"];length=s["track_length_mm"]
     commands={c["car_id"]:{} for c in s["cars"]}
@@ -64,19 +68,23 @@ def reference(s):
         commands[cmd["car_id"]][cmd["tick"]]=(cmd["throttle_permille"],cmd["brake_permille"])
     state=run0.initial(s);travel=[0]*len(state)
     for tick in range(s["ticks"]):
+        weather,flag,events=next(timeline) if timeline is not None else (s["initial_weather"],"green",[])
         out=[];decisions=[]
         for i,(c,row) in enumerate(zip(s["cars"],state)):
             ident,pos,speed,_,_,_,count=row
             options=sorted(((v[1]-pos)%length,v[0]) for v in state if v[0]!=ident and (v[1]-pos)%length<=RADIUS)
             lead=options[0] if options else None
             cmd=commands[ident].get(tick)
-            a,b=(cmd or (0,0)) if c["control"]=="manual" else ((500,0) if s["initial_weather"]=="dry" else (350,0))
+            a,b=(cmd or (0,0)) if c["control"]=="manual" else ((500,0) if weather=="dry" else (350,0))
             proposed=min(120000,max(0,speed+int(Fraction((6*a-10*b)*dt,1000))))
             speed=proposed;budget=None
+            if c["control"]=="automatic":
+                if flag=="yellow":speed=min(speed,30000)
+                elif flag=="safety_car":speed=min(speed,20000)
             if c["control"]=="automatic" and lead is not None:
                 budget=max(0,lead[0]-5301)
                 # Binary search greatest legal integer velocity, not the candidate closed form.
-                lo,hi=0,proposed
+                lo,hi=0,speed
                 while lo<hi:
                     mid=(lo+hi+1)//2
                     if (travel[i]%1000+mid*dt)//1000<=budget:lo=mid
@@ -93,19 +101,31 @@ def reference(s):
             # All possible images for bounded 120000 mm advances and length >= 1M.
             if any(min(start,end)<=k*length+5300 and max(start,end)>=k*length-5300 for k in (-1,0,1)):
                 hits.append([state[i][0],state[j][0]])
-        yield tick+1,out,decisions,hits
+        frame=(tick+1,out,decisions,hits)
+        yield frame if timeline is None else frame+([weather,flag,events],)
         state=out
 
-def evaluate(s):
+def evaluate(s,timeline=None,reference_timeline=None,expected_events=None):
     s=base.normalize(s);validate(s)
     prev=run0.initial(s);last=prev;trace=[];reference_trace=[];first=None
     metrics={k:0 for k in ("ticks_executed","invalid_commands","replay_mismatches","state_invariant_violations",*CRITERIA)}
     diagnostics=dict(automatic_limited_steps=0,observed_leader_steps=0,manual_steps=0,
                      initial_contact_pairs=len(contacts(prev,prev,s["track_length_mm"])),
                      swept_contact_pair_ticks=0,new_contact_pair_ticks=0)
-    for left,right in zip_longest(frames(s),reference(s)):
+    event_mode=expected_events is not None
+    if event_mode:
+        metrics.update(event_state_mismatches=0,event_count_mismatches=0,flag_cap_violations=0)
+        diagnostics.update(events_applied=0,wet_ticks=0,yellow_ticks=0,safety_car_ticks=0,green_ticks=0,flag_limited_steps=0)
+    candidate=frames(s,timeline) if event_mode else frames(s)
+    oracle=reference(s,reference_timeline) if event_mode else reference(s)
+    for left,right in zip_longest(candidate,oracle):
         if left is not None:
-            tick,rows,decisions,hits=left
+            tick,rows,decisions,hits=left[:4]
+            if event_mode:
+                weather,flag,events=left[4]
+                diagnostics["events_applied"]+=len(events)
+                diagnostics["wet_ticks"]+=int(weather=="wet")
+                diagnostics[flag+"_ticks"]+=1
             metrics["ticks_executed"]+=1
             metrics["state_invariant_violations"]+=int(tick!=metrics["ticks_executed"])+run0.violations(s,prev,rows,tick)
             initial_hits=contacts(prev,prev,s["track_length_mm"])
@@ -116,6 +136,10 @@ def evaluate(s):
                 diagnostics["observed_leader_steps"]+=int(lead is not None)
                 diagnostics["automatic_limited_steps"]+=int(speed<proposed)
                 diagnostics["manual_steps"]+=int(c["control"]=="manual")
+                if event_mode and c["control"]=="automatic":
+                    cap={"green":120000,"yellow":30000,"safety_car":20000}[flag]
+                    metrics["flag_cap_violations"]+=int(new[2]>cap)
+                    diagnostics["flag_limited_steps"]+=int(proposed>cap)
                 metrics["manual_override_violations"]+=int(c["control"]=="manual" and (speed!=proposed or budget is not None or new[2]!=proposed))
                 metrics["automatic_budget_violations"]+=int(budget is not None and new[3]-old[3]>budget)
             trace.append(reg.digest(left));prev=rows;last=rows
@@ -126,6 +150,8 @@ def evaluate(s):
         if left is not None and right is not None:
             metrics["observation_mismatches"]+=int([d[:2] for d in left[2]]!=[d[:2] for d in right[2]])
             metrics["contact_diagnostic_mismatches"]+=int(left[3]!=right[3])
+            if event_mode:metrics["event_state_mismatches"]+=int(left[4]!=right[4])
+    if event_mode:metrics["event_count_mismatches"]=abs(diagnostics["events_applied"]-expected_events)
     counts={c["car_id"]:0 for c in s["cars"]}
     for c in s["commands"]:counts[c["car_id"]]+=1
     metrics["invalid_commands"]=sum(abs(row[6]-counts[row[0]]) for row in last)

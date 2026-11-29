@@ -118,6 +118,8 @@ def plan(s,o,ident,sha,profile=None):
         p["scope"]="Synthetic "+profile.MODEL+"; scenario_sha256="+reg.digest(s)+"; origin_sha256="+reg.digest(o)
         p["workload"]["environment"]="Python standard library; "+profile.MODEL+"; offline only"
         p["criteria"].update(profile.CRITERIA)
+        if hasattr(profile,"configuration"):
+            p["scope"]+="; config_sha256="+reg.digest(profile.configuration)
     reg.validate_plan(p)
     return p
 

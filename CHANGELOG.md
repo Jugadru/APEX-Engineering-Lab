@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.4 — Race Event Simulation
+
+- Frozen per-tick weather and global experimental flag calendar over multi-agent runner. Canonical event ordering, independent cursor/prefix reference, exact event application and replay, explicit automatic speed caps and unchanged manual commands. Eleven frozen criteria, 13 targeted tests and two QA scenario calendars. Legacy profiles retain defaults and frame shape; no physical Safety Car, VSC or sporting promotion. Candidate pending CI.
+
 ## 0.10.3 — Multi-Agent Simulation
 
 - Separate synthetic longitudinal following profile for the existing runner, reusing frozen Racecraft observations and conservative clearance. Simultaneous automatic advance budgets, unchanged manual commands, periodic swept contact diagnostics, independent exhaustive rational reference, eight frozen criteria, 13 targeted tests and two existing QA scenario executions. Legacy runner defaults and registry unchanged; no physical collision response or sporting promotion. Candidate pending CI.
