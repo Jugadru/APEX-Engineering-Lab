@@ -59,6 +59,10 @@ jobs:
       - run: python -m engineering_lab simulation-competition-check --config research/simulation-competition-dry.json --registry "$RUNNER_TEMP/apex-comp-dry" --id EXP-COMP-DRY
       - run: python -m engineering_lab simulation-competition --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --config research/simulation-competition-wet.json --registry "$RUNNER_TEMP/apex-comp-wet" --id EXP-COMP-WET
       - run: python -m engineering_lab simulation-competition-check --config research/simulation-competition-wet.json --registry "$RUNNER_TEMP/apex-comp-wet" --id EXP-COMP-WET
+      - run: python -m engineering_lab simulation-contact-audit --source "$RUNNER_TEMP/apex-sim-foundation" --source-id EXP-SIM-001 --config research/simulation-competition-dry.json --registry "$RUNNER_TEMP/apex-audit-dry" --id EXP-AUDIT-DRY
+      - run: python -m engineering_lab simulation-contact-audit-check --config research/simulation-competition-dry.json --registry "$RUNNER_TEMP/apex-audit-dry" --id EXP-AUDIT-DRY
+      - run: python -m engineering_lab simulation-contact-audit --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --config research/simulation-competition-wet.json --registry "$RUNNER_TEMP/apex-audit-wet" --id EXP-AUDIT-WET
+      - run: python -m engineering_lab simulation-contact-audit-check --config research/simulation-competition-wet.json --registry "$RUNNER_TEMP/apex-audit-wet" --id EXP-AUDIT-WET
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -72,4 +76,6 @@ jobs:
             ${{ runner.temp }}/apex-events-wet/
             ${{ runner.temp }}/apex-comp-dry/
             ${{ runner.temp }}/apex-comp-wet/
+            ${{ runner.temp }}/apex-audit-dry/
+            ${{ runner.temp }}/apex-audit-wet/
           retention-days: 14

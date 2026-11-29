@@ -71,7 +71,8 @@ Não altera Core 2, Hyper, Foundation ou Development Lab. Uma capacidade princip
 | 0.10.2 | Deterministic Simulation | integer longitudinal runner, rational reference, immutable results and replay; homologated |
 | 0.10.3 | Multi-Agent Simulation | frozen Racecraft observations, simultaneous longitudinal following and contact diagnostics; homologated |
 | 0.10.4 | Race Event Simulation | frozen event calendar, causal weather/flag transitions and deterministic replay; homologated |
-| 0.10.5 | Strategy Competition | paired focal-car pace policies with event baseline and diagnostics; candidate |
+| 0.10.5 | Strategy Competition | paired focal-car pace policies with event baseline and diagnostics; homologated with adverse observation |
+| 0.10.5.1 | Contact Audit | exact onset, pair reconciliation, rear-manual infeasibility diagnostic; corrective candidate |
 | 0.10.6 | Monte Carlo Race Simulation | planned: bounded stochastic scenario ensemble |
 | 0.10.7 | Historical Scenario Replay | planned: source-bound observational context |
 | 0.10.8 | Simulation Sensitivity Analysis | planned: bounded sensitivity |

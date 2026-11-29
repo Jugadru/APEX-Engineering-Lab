@@ -1,6 +1,6 @@
 # Simulation Laboratory
 
-**Estado:** 0.10.4 homologada (PR #80 11/11, main 60f90c5 10/10); 0.10.5 candidata; comparação pareada de ritmo.
+**Estado:** 0.10.5 homologada tecnicamente (PR #81 11/11, main 70d82b5 10/10) com resultado adverso; 0.10.5.1 corretiva candidata; segurança física não estabelecida.
 
 ## Mandato
 
@@ -67,3 +67,7 @@ Pergunta pré-declarada: comparar três políticas de ritmo de um carro automát
 python -m engineering_lab simulation-competition --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --config research/simulation-competition-wet.json --registry /tmp/apex-comp-new --id EXP-COMP-001
 python -m engineering_lab simulation-competition-check --config research/simulation-competition-wet.json --registry /tmp/apex-comp-new --id EXP-COMP-001
 ```
+
+## 0.10.5.1 — Contact Audit (revisão amarela)
+
+Evidência adversa preservada: PR #81 QA 46223290245, jobs 141222576800/141222577030, main QA 46265537727. Cenário seco conservador: 12 pair-ticks de contato, distância 20092 mm, trace f17345ecc4f84099b4aa647ffe343210a42cf9dc9829b63ef39495751ab3a314. Reprodução aritmética separada no diagnóstico: par 1/2, ticks zero-based 4..15, primeiro gap 6005 -> 5020 mm, margem inclusiva 5300; carro 1 manual atrás, carro 2 automático focal. A margem conservadora 10301 mm excede espaçamento inicial 10000 mm; pode induzir limite abrupto mesmo com perseguidor manual. Não é erro de replay nem 12 acidentes; não esconder resultado mudando margem, fixture ou comando. Questão: identificar e reconciliar contatos e incompatibilidades de avanço preservando todo comportamento original? Baseline 0.10.5 e Racecraft 0.8.5 (REF-105/IDEA-033/034/040). Referência separada de tempos de fronteira racionais em três imagens periódicas, válida no domínio existente. Novo perfil, mesmos 15 critérios mais quatro contagens de divergência iguais a zero: oracle de contato, limite máximo de avanço, trace e contagem. Para primeiro contato novo de perseguidor manual, avanço mínimo focal para manter separação estrita é max(0, avanço rival+5301-gap inicial); comparar ao máximo permitido pelos pedais propostos, sinalização, orçamento dianteiro e quantização. Certificado somente neste tick, sob dinâmica e comandos fixos, não prova impossibilidade de outra política ou frenagem física. Por par: contatos por tick, onsets, overlaps no início do tick, primeiro registro e primeiro onset, certificado quando aplicável. Contatos continuam observações, nunca apagados ou forçados a zero. Seis testes, cenários seco e molhado originais, QA 3.10/3.13; artefatos separados, rollback isolado. Sem alteração das políticas, integração esportiva, jogo ou Hyper. Correção de diagnóstico, não resolução física; segurança NOT_ESTABLISHED. Monte Carlo não iniciado.
