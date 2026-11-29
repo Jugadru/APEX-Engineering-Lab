@@ -13,6 +13,7 @@ from . import simulation_foundation as base, simulation_runner as runner
 from . import racecraft_collision as collision, racecraft_core as core
 from . import racecraft_space as space, registry as reg
 from . import simulation_speed_search as search
+from . import simulation_reachability as reach
 
 PROFILE=lat.maneuver_steps()
 LIMITATIONS=__doc__
@@ -76,11 +77,13 @@ def swept(snap,previous,rows,focal,offset,speed,dt,reference=False):
     return result
 
 def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
-    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare","rear_reach"),"challenger variant")
+    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare","rear_reach","reach_guard"),"challenger variant")
     focal=cfg["focal_car_id"];dt=s["tick_ms"];length=s["track_length_mm"]
     reg.require(dt==50,"50 ms experiment")
     maneuver=Maneuver(side,width)
+    reserve_episode=None
     def control(s,previous,rows,decisions,weather,flag,policy):
+        nonlocal reserve_episode
         i=next(i for i,r in enumerate(previous) if r[0]==focal)
         own=previous[i]
         d=(pred.oracle if reference else pred.candidate)(s,previous,rows,decisions,weather,flag,policy)
@@ -100,6 +103,20 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
         # rear threat may warrant earlier bounded acceleration. Preserve
         # the physical envelope and all actual sporting caps.
         narrow_reserve=variant=="rear_reach" and rear and flag=="green" and width<lat.TARGET+1200
+        reach_evidence=[]
+        if variant=="reach_guard":
+            narrow=flag=="green" and width<lat.TARGET+1200 and rear
+            if narrow:
+                reach_evidence=reach.rear_certificates(previous,focal,length,width,weather)
+                # Latch the decision for a continuous observed warning episode.
+                # A constant-peer impossibility certificate is not a real-world
+                # inevitability claim. Keep the prior pace policy in that case.
+                if reserve_episode is None:
+                    reserve_episode=bool(reach_evidence) and not any(
+                        e["classification"]=="CONTACT_UNAVOIDABLE_IN_PROJECTION" for e in reach_evidence)
+                narrow_reserve=reserve_episode
+            else:
+                reserve_episode=None
         pedal_cap=120000 if (variant in ("reserve","precaution") and rear) or narrow_reserve else proposal
         flag_cap=pred.CAPS[flag]
         if variant=="precaution":flag_cap=min(flag_cap,20000)
@@ -117,11 +134,15 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
         upper=min(hi,cap)
         infeasible=lo>upper
         low=upper if infeasible else lo
+        # Physical-first challenger: preserve the real cap and its violation
+        # in telemetry instead of silently teleporting speed to the cap.
+        if variant=="reach_guard" and infeasible:
+            low=upper=lo
         desired=proposal if flag=="green" and min(abs(old_offset),abs(offset))>collision.LAT else legacy
         # REV4 challenger: approach SC speed only during observed yellow.
         # Actual caps and envelope are unchanged; collision minimization
         # outranks this soft pace target. No future calendar access.
-        if variant in ("yellow_prepare","rear_reach") and flag=="yellow":
+        if variant in ("yellow_prepare","rear_reach","reach_guard") and flag=="yellow":
             desired=min(desired,pred.CAPS["safety_car"])
         if narrow_reserve:
             target=search.rear_reach_target(previous,focal,length)
@@ -148,6 +169,9 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
             detail.update(rear_warning=rear,flag_cap=flag_cap,pedal_cap=pedal_cap,
                 pre_crossing_cap=pre_crossing_cap,search_contacts=predicted_contacts,
                 conflict_cause=("flag_or_precaution" if flag_cap<lo else "pedal" if pedal_cap<lo else "order") if infeasible else None)
+        if variant=="reach_guard":
+            detail.update(reach_certificates=reach_evidence, reserve_episode=reserve_episode,
+                          physical_first_override=infeasible)
         return pred.install(s,previous,rows,decisions,i,speed,detail)
     run=agents.reference if reference else agents.frames
     timeline=events.reference_timeline if reference else events.timeline
@@ -164,6 +188,9 @@ def evaluate(row,side=1,width=5000,variant="original"):
                new_global_contacts=0,changed_speed_ticks=0,non_green_forward_crossings=0)
     first=None;last_d=None;onset=None
     certificates=[];search_errors=0;emergency_starts=0;last_starts=0;last_flag="green"
+    if variant=="reach_guard":
+        count["physical_envelope_violations"]=0
+        count["projected_unreachable_ticks"]=0
     for left,right in zip_longest(stream(s,cfg,False,side,width,variant),stream(s,cfg,True,side,width,variant)):
         if right is not None:ref_trace.append(reg.digest(right))
         count["replay"]+=int(left!=right)
@@ -179,6 +206,9 @@ def evaluate(row,side=1,width=5000,variant="original"):
              or (lo,hi)!=(d["low"],d["high"]) or d["conflict"]!=(lo>min(hi,d["cap"]))
              or (not d["conflict"] and not lo<=own[2]<=hi))
         count["envelope_conflicts"]+=int(d["conflict"])
+        if variant=="reach_guard":
+            count["physical_envelope_violations"]+=int(not lo<=own[2]<=hi)
+            count["projected_unreachable_ticks"]+=int(any(e["classification"]=="CONTACT_UNAVOIDABLE_IN_PROJECTION" for e in d["reach_certificates"]))
         count["changed_speed_ticks"]+=int(own[2]!=d["legacy_speed"])
         for car,a,b in zip(s["cars"],previous,rows):
             if car["control"]=="manual":
