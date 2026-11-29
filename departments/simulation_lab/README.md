@@ -1,6 +1,6 @@
 # Simulation Laboratory
 
-**Estado:** 0.10.0 homologada (PR #76 11/11, main 6add7d5 10/10); 0.10.1 candidata; execução NOT_RUN.
+**Estado:** 0.10.1 homologada (PR #77 11/11, main 955a089 10/10); 0.10.2 candidata; execução sintética longitudinal proposta.
 
 ## Mandato
 
@@ -30,4 +30,13 @@ Questão: gerar cenários parametrizados equivalentes sem mudar o contrato anter
 ```sh
 python -m engineering_lab simulation-build --recipe research/simulation-builder.json --registry /tmp/apex-sim-builder-new --id EXP-BUILDER-001
 python -m engineering_lab simulation-build-check --registry /tmp/apex-sim-builder-new --id EXP-BUILDER-001
+```
+
+## 0.10.2 — Deterministic Simulation
+
+Questão pré-declarada: executar todos os ticks de cenários congelados com replay exato e sem alterar a base? Baseline independente: referência racional por carro, acumulador de distância absoluto e comandos indexados por carro. Modelo candidato inteiro: velocidade mm/s, aceleração artificial 6000*throttle/1000 - 10000*brake/1000 mm/s²; delta velocidade truncado em direção a zero por tick, saturação 0..120000, distância semi-implícita velocidade nova × dt com resto de milésimos de mm conservado. Posição circular e contagem de cruzamentos da linha; NÃO classificação ou voltas esportivas. Manual: comando somente no tick indicado, ausência = ambos pedais zero; não persiste. Automático: 500 por mil seco ou 350 molhado, sem freio. Clima fixo, seed vincula cenário mas não gera dinâmica aleatória. Carros independentes, sem interação, colisão, largada física, desgaste, estratégia, pit, aerodinâmica, regra esportiva ou calibração real. Quatro critérios originais congelados no novo plano antes de execução: ticks_executed=ticks declarados, invalid_commands=0 (reconciliação por carro, domínio validado previamente), replay_mismatches=0 (comparação de todos os frames), state_invariant_violations=0 (domínio, identidade, monotonicidade, conservação de distância/resto e cruzamentos). Fonte plano original intacto e NOT_RUN; novo ID e pasta, SHA exato, origem inclui hash do plano e receita opcional reconstruída, evidência do builder validada antes de executar. Registry v1 preserva PASS/FAIL, artefato com hash de cada frame, hash do trace e referência, primeira divergência, estado final, tempo simulado e ambiente; limite 1 MiB, 10000 hashes cabem. Verificação regenera todos os ticks e compara bytes via registry, não autentica fonte externa nem adulteração coordenada de todos os registros. Sem sobrescrita, publicações múltiplas não atômicas. Testes de fronteira 1 e 24 carros, frações, saturação, wrap, comando futuro, falha injetada, tick omitido, 10000 ticks e adulteração. 14 testes, QA Python 3.10/3.13, fixtures existentes seco 4 carros e molhado 24, 120 ticks cada; não ajustar critérios após resultado. REF-105/106 IDEA-033/041 contexto, código original, sem fonte nova. Sem FULL, jogo, Hyper ou promoção. Rollback: reverter PR isolada, preservar registros anteriores.
+
+```sh
+python -m engineering_lab simulation-execute --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --registry /tmp/apex-run-new --id EXP-RUN-001
+python -m engineering_lab simulation-execution-check --registry /tmp/apex-run-new --id EXP-RUN-001
 ```

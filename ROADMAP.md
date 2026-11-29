@@ -67,8 +67,8 @@ Não altera Core 2, Hyper, Foundation ou Development Lab. Uma capacidade princip
 | 0.9.12.3 | Historical Validation 2.0 | frozen 2012 fit and 2013 temporal holdout, proper scores, calibration and paired race-cluster intervals; homologated within research scope |
 | 0.9.13 | Strategic Intelligence Integration Gate | synthetic and historical evidence gates, ten-workflow closure requirement; homologated and formally closed via PR #75 |
 | 0.10.0 | Simulation Laboratory Foundation | bounded canonical scenario, immutable registry plan, NOT_RUN; homologated |
-| 0.10.1 | Scenario Builder | deterministic parameterized grid, roster, recipe and receipt; candidate |
-| 0.10.2 | Deterministic Simulation | planned: bounded runner and replay invariants |
+| 0.10.1 | Scenario Builder | deterministic parameterized grid, roster, recipe and receipt; homologated |
+| 0.10.2 | Deterministic Simulation | integer longitudinal runner, rational reference, immutable results and replay; candidate |
 | 0.10.3 | Multi-Agent Simulation | planned: frozen multi-agent state and resolution |
 | 0.10.4 | Race Event Simulation | planned: controlled event sequences |
 | 0.10.5 | Strategy Competition | planned: paired policy comparison |

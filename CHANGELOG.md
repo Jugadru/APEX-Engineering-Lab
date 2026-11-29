@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2 — Deterministic Simulation
+
+- Execute frozen plain/builder scenarios in separate registry with a new execution plan and unchanged four foundation criteria. Integer longitudinal updates, one-tick manual commands, fixed automatic pedals, fractional distance carry, circular line crossing and per-tick SHA-256 trace. Independent rational reference, per-tick state invariants, source/plan/artifact binding, failure preservation and replay verification. Fourteen targeted tests and existing dual-Python QA CLI runs of 4-car dry and 24-car wet fixtures; no new workflow. Synthetic independent cars only, no sporting validation or promotion. Candidate pending CI.
+
 ## 0.10.1 — Scenario Builder
 
 - Add deterministic scenario recipes, unique driver labels and team/car roster, ordered or SHA-256-seeded grid placement, canonical input ordering, wraparound and spacing domain. Reuse unchanged foundation and immutable plan registry; persist recipe and generation receipt and rebuild on check. Full 24-car wet fixture, 13 targeted tests and existing dual-Python QA CLI smoke, no extra workflow. Simulation NOT_RUN, no physics, driver traits or sporting promotion. Candidate pending CI.

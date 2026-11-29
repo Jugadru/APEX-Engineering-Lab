@@ -42,3 +42,16 @@ jobs:
       - run: python -m engineering_lab simulation-build --recipe research/simulation-builder.json --registry "$RUNNER_TEMP/apex-sim-builder" --id EXP-BUILDER-001
       - run: python -m engineering_lab simulation-build-check --registry "$RUNNER_TEMP/apex-sim-builder" --id EXP-BUILDER-001
       - run: python -m engineering_lab simulation-check --registry "$RUNNER_TEMP/apex-sim-builder" --id EXP-BUILDER-001
+
+      - run: python -m engineering_lab simulation-execute --source "$RUNNER_TEMP/apex-sim-foundation" --source-id EXP-SIM-001 --registry "$RUNNER_TEMP/apex-run-dry" --id EXP-RUN-DRY
+      - run: python -m engineering_lab simulation-execution-check --registry "$RUNNER_TEMP/apex-run-dry" --id EXP-RUN-DRY
+      - run: python -m engineering_lab simulation-execute --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --registry "$RUNNER_TEMP/apex-run-wet" --id EXP-RUN-WET
+      - run: python -m engineering_lab simulation-execution-check --registry "$RUNNER_TEMP/apex-run-wet" --id EXP-RUN-WET
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulation-evidence-python-${{ matrix.python }}
+          path: |
+            ${{ runner.temp }}/apex-run-dry/
+            ${{ runner.temp }}/apex-run-wet/
+          retention-days: 14
