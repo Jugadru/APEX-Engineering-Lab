@@ -76,7 +76,7 @@ def swept(snap,previous,rows,focal,offset,speed,dt,reference=False):
     return result
 
 def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
-    reg.require(variant in ("original","exact","reserve","precaution"),"challenger variant")
+    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare"),"challenger variant")
     focal=cfg["focal_car_id"];dt=s["tick_ms"];length=s["track_length_mm"]
     reg.require(dt==50,"50 ms experiment")
     maneuver=Maneuver(side,width)
@@ -114,6 +114,11 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
         infeasible=lo>upper
         low=upper if infeasible else lo
         desired=proposal if flag=="green" and min(abs(old_offset),abs(offset))>collision.LAT else legacy
+        # REV4 challenger: approach SC speed only during observed yellow.
+        # Actual caps and envelope are unchanged; collision minimization
+        # outranks this soft pace target. No future calendar access.
+        if variant=="yellow_prepare" and flag=="yellow":
+            desired=min(desired,pred.CAPS["safety_car"])
         desired=max(low,min(upper,desired))
         snap=core.Snapshot.from_rows(0,length,width,[core.row(r[0],r[1],old_offset if r[0]==focal else 0,r[2]) for r in previous])
         # Bounded speed lattice, including legacy and endpoints. Not a complete
