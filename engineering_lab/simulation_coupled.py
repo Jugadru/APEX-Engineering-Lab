@@ -12,6 +12,7 @@ from . import simulation_agents as agents, simulation_events as events
 from . import simulation_foundation as base, simulation_runner as runner
 from . import racecraft_collision as collision, racecraft_core as core
 from . import racecraft_space as space, registry as reg
+from . import simulation_speed_search as search
 
 PROFILE=lat.maneuver_steps()
 LIMITATIONS=__doc__
@@ -47,8 +48,8 @@ class Maneuver:
         self.side=side; self.width=width; self.phase="center"
         self.offset=self.step=self.index=0
         self.starts=self.returns=0
-    def advance(self,warning,clear,flag):
-        if self.phase=="center" and warning and flag=="green" and self.starts==0 and self.width>=lat.TARGET+1200:
+    def advance(self,warning,clear,flag,emergency=False):
+        if self.phase=="center" and warning and (flag=="green" or emergency) and self.starts==0 and self.width>=lat.TARGET+1200:
             self.phase="escape";self.index=0;self.starts+=1
         elif self.phase=="hold" and clear and flag=="green" and not warning:
             self.phase="return";self.index=0;self.returns+=1
@@ -74,7 +75,8 @@ def swept(snap,previous,rows,focal,offset,speed,dt,reference=False):
         if hit["contact"]:result.append([min(focal,a[0]),max(focal,a[0])])
     return result
 
-def stream(s,cfg,reference=False,side=1,width=5000):
+def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
+    reg.require(variant in ("original","exact","reserve","precaution"),"challenger variant")
     focal=cfg["focal_car_id"];dt=s["tick_ms"];length=s["track_length_mm"]
     reg.require(dt==50,"50 ms experiment")
     maneuver=Maneuver(side,width)
@@ -87,11 +89,18 @@ def stream(s,cfg,reference=False,side=1,width=5000):
         warning=(sq is not None and sq["constant_speed_ttc_ms"] is not None
                  and sq["constant_speed_ttc_ms"]<=robust.WARNING_MS)
         warning=warning or g["lower_speed_mmps"]>g["upper_speed_mmps"]
+        rear=search.rear_warning(previous,focal,length) if variant!="original" else False
+        warning=warning or rear
         old_offset=maneuver.offset;old_step=maneuver.step
-        step=maneuver.advance(warning,return_clear(previous,focal,length),flag)
+        step=maneuver.advance(warning,return_clear(previous,focal,length),flag,
+                              emergency=variant!="original" and (rear or g["lower_speed_mmps"]>g["upper_speed_mmps"]))
         offset=maneuver.offset
         lo,hi=envelope(own[2],old_step,step,weather,dt)
-        cap=min(proposal,pred.CAPS[flag])
+        pedal_cap=120000 if variant in ("reserve","precaution") and rear else proposal
+        flag_cap=pred.CAPS[flag]
+        if variant=="precaution":flag_cap=min(flag_cap,20000)
+        cap=min(pedal_cap,flag_cap)
+        pre_crossing_cap=cap
         # Do not initiate an overtake on a non-green flag: keep the end position
         # strictly behind each currently forward nearby rival when attainable.
         if flag!="green":
@@ -115,15 +124,23 @@ def stream(s,cfg,reference=False,side=1,width=5000):
             contacts=swept(snap,previous,rows,focal,offset,v,dt,reference)
             ranked.append((len(contacts),abs(v-desired),v,contacts))
         _,_,speed,contacts=min(ranked)
+        predicted_contacts=None
+        if variant!="original":
+            speed,predicted_contacts=search.choose(previous,rows,focal,old_offset,offset,low,upper,desired,dt,length)
+            contacts=swept(snap,previous,rows,focal,offset,speed,dt,reference)
         detail=dict(offset=offset,step=step,phase=maneuver.phase,starts=maneuver.starts,returns=maneuver.returns,
                     previous_step=old_step,low=lo,high=hi,cap=cap,conflict=infeasible,contacts=contacts,
                     warning=warning,legacy_speed=legacy,choices=choices,desired=desired)
+        if variant!="original":
+            detail.update(rear_warning=rear,flag_cap=flag_cap,pedal_cap=pedal_cap,
+                pre_crossing_cap=pre_crossing_cap,search_contacts=predicted_contacts,
+                conflict_cause=("flag_or_precaution" if flag_cap<lo else "pedal" if pedal_cap<lo else "order") if infeasible else None)
         return pred.install(s,previous,rows,decisions,i,speed,detail)
     run=agents.reference if reference else agents.frames
     timeline=events.reference_timeline if reference else events.timeline
     return run(s,timeline(s,cfg["calendar"]),(focal,*comp.POLICIES["conservative"]),control)
 
-def evaluate(row,side=1,width=5000):
+def evaluate(row,side=1,width=5000,variant="original"):
     from itertools import zip_longest
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
     focal=cfg["focal_car_id"];length=s["track_length_mm"]
@@ -133,7 +150,8 @@ def evaluate(row,side=1,width=5000):
                envelope_conflicts=0,pair_ticks=0,global_pair_ticks=0,new_focal_contacts=0,
                new_global_contacts=0,changed_speed_ticks=0,non_green_forward_crossings=0)
     first=None;last_d=None;onset=None
-    for left,right in zip_longest(stream(s,cfg,False,side,width),stream(s,cfg,True,side,width)):
+    certificates=[];search_errors=0;emergency_starts=0;last_starts=0;last_flag="green"
+    for left,right in zip_longest(stream(s,cfg,False,side,width,variant),stream(s,cfg,True,side,width,variant)):
         if right is not None:ref_trace.append(reg.digest(right))
         count["replay"]+=int(left!=right)
         if left is None:continue
@@ -169,8 +187,19 @@ def evaluate(row,side=1,width=5000):
         count["new_focal_contacts"]+=len(focal_hits-prior);count["new_global_contacts"]+=len(current-prior)
         if focal_hits and first is None:first=tick-1
         if d["conflict"] and onset is None:onset=tick-1
+        if variant!="original":
+            search_errors+=int(d["search_contacts"]!=len(observed))
+            if d["starts"]>last_starts and state[1]!="green":emergency_starts+=1
+            if d["conflict"] or focal_hits:
+                certificates.append(dict(tick=tick-1,flag=state[1],previous_flag=last_flag,weather=state[0],
+                    speed_before=old[2],speed_after=own[2],low=d["low"],high=d["high"],cap=d["cap"],
+                    cause=d["conflict_cause"],contacts=observed,offset=d["offset"],rear_warning=d["rear_warning"]))
+        last_starts=d["starts"];last_flag=state[1]
         offset=d["offset"];step=d["step"];previous=rows;last=rows;last_d=d
-    return dict(metrics=count,trace_sha256=reg.digest(trace),reference_sha256=reg.digest(ref_trace),
+    if variant!="original":count["search_mismatches"]=search_errors
+    result=dict(metrics=count,trace_sha256=reg.digest(trace),reference_sha256=reg.digest(ref_trace),
                 distance_mm=next(r[3] for r in last if r[0]==focal),first_contact=first,
                 first_envelope_conflict=onset,final_offset_mm=offset,phase=last_d["phase"],
                 starts=last_d["starts"],returns=last_d["returns"],promotion="NOT_AUTHORIZED")
+    if variant!="original":result.update(variant=variant,certificates=certificates,emergency_starts=emergency_starts)
+    return result
