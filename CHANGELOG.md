@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 — Scenario Builder
+
+- Add deterministic scenario recipes, unique driver labels and team/car roster, ordered or SHA-256-seeded grid placement, canonical input ordering, wraparound and spacing domain. Reuse unchanged foundation and immutable plan registry; persist recipe and generation receipt and rebuild on check. Full 24-car wet fixture, 13 targeted tests and existing dual-Python QA CLI smoke, no extra workflow. Simulation NOT_RUN, no physics, driver traits or sporting promotion. Candidate pending CI.
+
 ## 0.10.0 — Simulation Laboratory Foundation
 
 - Formal series 0.9 closure: PR #75 and main 4c87819, ten successful workflows each, live Stage Closure Record PASS. Introduce a bounded canonical scenario contract and immutable simulation plan using existing registry, exact clean checkout and offline-only authorization. Strict integer units, 1–24 cars, tick/time and command budgets, manual-only pedal commands, canonical order, hashes and tamper rejection. Twelve unit tests and existing QA CLI smoke. No simulation runner, zero executed ticks, NOT_RUN, no sporting promotion. Candidate pending CI.
