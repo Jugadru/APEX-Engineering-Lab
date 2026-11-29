@@ -33,7 +33,7 @@ def contacts(previous,current,length):
             pairs.append([a[0],b[0]])
     return pairs
 
-def frames(s,timeline=None,policy=None):
+def frames(s,timeline=None,policy=None,controller=None):
     state=run0.initial(s);dt=s["tick_ms"];length=s["track_length_mm"]
     commands={(c["tick"],c["car_id"]):c for c in s["commands"]}
     for tick in range(s["ticks"]):
@@ -58,11 +58,13 @@ def frames(s,timeline=None,policy=None):
             laps,pos=divmod(pos+delta,length)
             out.append((ident,pos,speed,distance+delta,rest,crossings+laps,count+int(cmd is not None)))
             decisions.append([ident,list(lead) if lead is not None else None,proposed,budget,speed])
+        detail=controller(s,state,out,decisions,weather,flag,policy) if controller is not None else None
         frame=(tick+1,out,decisions,contacts(state,out,length))
-        yield frame if timeline is None else frame+([weather,flag,events],)
+        frame=frame if timeline is None else frame+([weather,flag,events],)
+        yield frame if controller is None else frame+(detail,)
         state=out
 
-def reference(s,timeline=None,policy=None):
+def reference(s,timeline=None,policy=None,controller=None):
     # Separate absolute distance accumulation, rational speed update, exhaustive forward-gap scan.
     dt=s["tick_ms"];length=s["track_length_mm"]
     commands={c["car_id"]:{} for c in s["cars"]}
@@ -98,6 +100,9 @@ def reference(s,timeline=None,policy=None):
             absolute=c["progress_mm"]+distance
             out.append((ident,absolute%length,speed,distance,travel[i]%1000,absolute//length,count+int(cmd is not None)))
             decisions.append([ident,list(lead) if lead is not None else None,proposed,budget,speed])
+        detail=controller(s,state,out,decisions,weather,flag,policy) if controller is not None else None
+        if controller is not None:
+            for i,row in enumerate(out):travel[i]=row[3]*1000+row[4]
         hits=[]
         for i,j in combinations(range(len(state)),2):
             start=state[j][1]-state[i][1]
@@ -106,7 +111,8 @@ def reference(s,timeline=None,policy=None):
             if any(min(start,end)<=k*length+5300 and max(start,end)>=k*length-5300 for k in (-1,0,1)):
                 hits.append([state[i][0],state[j][0]])
         frame=(tick+1,out,decisions,hits)
-        yield frame if timeline is None else frame+([weather,flag,events],)
+        frame=frame if timeline is None else frame+([weather,flag,events],)
+        yield frame if controller is None else frame+(detail,)
         state=out
 
 def evaluate(s,timeline=None,reference_timeline=None,expected_events=None,policy=None):

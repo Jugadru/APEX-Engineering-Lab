@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.5.2 — Predictive Collision Avoidance
+
+- Separate predictive conservative focal profile; frozen simultaneous proposals, front/rear TTC, soft following target, hard geometric gap constraints, nominal rate-limited deceleration and explicit infeasibility/emergency exceptions. Independent binary-search reference, preserve all three legacy trajectories and contact evidence. Ten new criteria including zero new focal contacts and no increase in global onsets, nine tests and two original QA scenarios. No physical collision response or safety claim. Candidate pending CI.
+
 ## 0.10.5.1 — Contact Audit
 
 - Preserve 0.10.5 policy traces and adverse result; independent exact periodic boundary-time audit of focal contact pairs, onsets versus pre-existing overlap and rear-manual advance infeasibility. Four additional criteria and six targeted tests; separate evidence profile, no changes to movement or policy. Physical safety NOT_ESTABLISHED. Candidate pending CI.
