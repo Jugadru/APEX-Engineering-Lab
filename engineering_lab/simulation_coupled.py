@@ -76,7 +76,7 @@ def swept(snap,previous,rows,focal,offset,speed,dt,reference=False):
     return result
 
 def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
-    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare"),"challenger variant")
+    reg.require(variant in ("original","exact","reserve","precaution","yellow_prepare","rear_reach"),"challenger variant")
     focal=cfg["focal_car_id"];dt=s["tick_ms"];length=s["track_length_mm"]
     reg.require(dt==50,"50 ms experiment")
     maneuver=Maneuver(side,width)
@@ -96,7 +96,11 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
                               emergency=variant!="original" and (rear or g["lower_speed_mmps"]>g["upper_speed_mmps"]))
         offset=maneuver.offset
         lo,hi=envelope(own[2],old_step,step,weather,dt)
-        pedal_cap=120000 if variant in ("reserve","precaution") and rear else proposal
+        # In a strip too narrow for the existing full escape, an observed
+        # rear threat may warrant earlier bounded acceleration. Preserve
+        # the physical envelope and all actual sporting caps.
+        narrow_reserve=variant=="rear_reach" and rear and flag=="green" and width<lat.TARGET+1200
+        pedal_cap=120000 if (variant in ("reserve","precaution") and rear) or narrow_reserve else proposal
         flag_cap=pred.CAPS[flag]
         if variant=="precaution":flag_cap=min(flag_cap,20000)
         cap=min(pedal_cap,flag_cap)
@@ -117,8 +121,12 @@ def stream(s,cfg,reference=False,side=1,width=5000,variant="original"):
         # REV4 challenger: approach SC speed only during observed yellow.
         # Actual caps and envelope are unchanged; collision minimization
         # outranks this soft pace target. No future calendar access.
-        if variant=="yellow_prepare" and flag=="yellow":
+        if variant in ("yellow_prepare","rear_reach") and flag=="yellow":
             desired=min(desired,pred.CAPS["safety_car"])
+        if narrow_reserve:
+            target=search.rear_reach_target(previous,focal,length)
+            if target is not None:
+                desired=target
         desired=max(low,min(upper,desired))
         snap=core.Snapshot.from_rows(0,length,width,[core.row(r[0],r[1],old_offset if r[0]==focal else 0,r[2]) for r in previous])
         # Bounded speed lattice, including legacy and endpoints. Not a complete

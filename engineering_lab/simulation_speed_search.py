@@ -71,3 +71,29 @@ def rear_warning(previous,focal,length,horizon_ms=2500):
         if 0<gap<=length//2 and closing>0 and (gap-collision.LONG)*1000<=closing*horizon_ms:
             return True
     return False
+
+
+def rear_reach_target(previous,focal,length,horizon_ms=2500):
+    """Soft anticipatory target for a straight, narrow strip only.
+
+    Constant-speed peer projections: ask to match the fastest closing rear
+    peer, bounded by forward clearance across the same horizon. Exact
+    one-tick search and coupled acceleration bounds remain authoritative.
+    Not a reachability guarantee; an empty front/rear interval is reported
+    by the caller's existing contact/envelope metrics, not hidden.
+    """
+    own=next(r for r in previous if r[0]==focal)
+    rear=[]
+    forward=120000
+    for peer in previous:
+        if peer[0]==focal:continue
+        gap=(peer[1]-own[1])%length
+        if gap<=length//2:
+            forward=min(forward,peer[2]+(gap-collision.LONG-1)*1000//horizon_ms)
+        else:
+            back=length-gap
+            closing=peer[2]-own[2]
+            if closing>0 and (back-collision.LONG)*1000<=closing*horizon_ms:
+                rear.append(peer[2])
+    if not rear:return None
+    return max(0,min(max(rear),forward))
