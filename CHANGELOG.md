@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3 — Multi-Agent Simulation
+
+- Separate synthetic longitudinal following profile for the existing runner, reusing frozen Racecraft observations and conservative clearance. Simultaneous automatic advance budgets, unchanged manual commands, periodic swept contact diagnostics, independent exhaustive rational reference, eight frozen criteria, 13 targeted tests and two existing QA scenario executions. Legacy runner defaults and registry unchanged; no physical collision response or sporting promotion. Candidate pending CI.
+
 ## 0.10.2 — Deterministic Simulation
 
 - Execute frozen plain/builder scenarios in separate registry with a new execution plan and unchanged four foundation criteria. Integer longitudinal updates, one-tick manual commands, fixed automatic pedals, fractional distance carry, circular line crossing and per-tick SHA-256 trace. Independent rational reference, per-tick state invariants, source/plan/artifact binding, failure preservation and replay verification. Fourteen targeted tests and existing dual-Python QA CLI runs of 4-car dry and 24-car wet fixtures; no new workflow. Synthetic independent cars only, no sporting validation or promotion. Candidate pending CI.

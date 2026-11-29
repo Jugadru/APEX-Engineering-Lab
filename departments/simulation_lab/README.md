@@ -1,6 +1,6 @@
 # Simulation Laboratory
 
-**Estado:** 0.10.1 homologada (PR #77 11/11, main 955a089 10/10); 0.10.2 candidata; execução sintética longitudinal proposta.
+**Estado:** 0.10.2 homologada (PR #78 11/11, main a9711d1 10/10); 0.10.3 candidata; interação longitudinal sintética.
 
 ## Mandato
 
@@ -39,4 +39,13 @@ Questão pré-declarada: executar todos os ticks de cenários congelados com rep
 ```sh
 python -m engineering_lab simulation-execute --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --registry /tmp/apex-run-new --id EXP-RUN-001
 python -m engineering_lab simulation-execution-check --registry /tmp/apex-run-new --id EXP-RUN-001
+```
+
+## 0.10.3 — Multi-Agent Simulation
+
+Questão pré-declarada: decisões longitudinais simultâneas com observações congeladas preservam determinismo, comandos manuais e orçamento de avanço? Baseline: v0.10.2 independente, REF-105/IDEA-033/034/040, Racecraft core e clearance de 0.8, sem código externo novo. Perfil separado, 1–24 carros, até 1000 ticks (limite adicional deste perfil, base permanece 10000), mesmos cenários seco 4 e molhado 24, 120 ticks. Em cada tick snapshot imutável de todos os carros; líder mais próximo entre gaps longitudinais 0..150000 mm, empate por ID, coincidência gap zero, pista circular. Para automático apenas: orçamento max(0,gap-5301 mm), usando distância inicial do líder e sem antecipar seu avanço; escolher maior velocidade inteira que respeita orçamento e velocidade proposta, preservando resto de distância. Redução instantânea de velocidade NÃO é frenagem física. Manual permanece sem veto, comandos por tick originais. Atualização simultânea, sem mudança lateral, sem prioridade esportiva; carros podem entrar em contato por comandos manuais ou estado inicial, não corrigir retrospectivamente. Diagnóstico swept de centros lineares por par, margem inclusiva 5300 mm, distingue contatos iniciais ao tick e novos; não é dinâmica de colisão. Referência independente: scan exaustivo modular, aritmética racional, busca binária de velocidade, três imagens periódicas suficientes para avanço <=120000 mm e pista >=1000000 mm. Oito critérios congelados antes de executar: quatro anteriores mais observation_mismatches, manual_override_violations, automatic_budget_violations, contact_diagnostic_mismatches iguais a zero. Contatos observados são diagnósticos, NÃO critério zero ou garantia de segurança. 13 testes de fronteira, permutação, causalidade, manual, wrap, coincidência, limite, registro separado e falha preservada. Reutiliza runner para envelopes, novo perfil explícito; plano e artefato vinculam modelo, cenário, fonte e SHA. Hash de frames inclui decisões e contatos; primeira divergência preserva hashes. Sem calibração, ultrapassagem lateral, comportamento esportivo, FULL, jogo, Hyper ou promoção. Rollback: reverter PR isolada, preservar registros existentes.
+
+```sh
+python -m engineering_lab simulation-agents --source /tmp/apex-sim-builder-new --source-id EXP-BUILDER-001 --registry /tmp/apex-agents-new --id EXP-AGENTS-001
+python -m engineering_lab simulation-agents-check --registry /tmp/apex-agents-new --id EXP-AGENTS-001
 ```

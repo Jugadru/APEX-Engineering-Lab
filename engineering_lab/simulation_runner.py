@@ -106,16 +106,22 @@ def origin(s,source_id,recipe,sha):
         result.update(recipe=r,builder_sha256=reg.digest(builder.receipt(r,source_id,sha)))
     return result
 
-def plan(s,o,ident,sha):
+def plan(s,o,ident,sha,profile=None):
     reg.experiment_id(ident);reg.require(ident!=o["source_id"],"new experiment ID required")
     p=base.plan(s,ident,sha)
     p["hypothesis"]="Every declared tick executes and agrees exactly with independent rational replay, with legal commands and state invariants."
     p["scope"]="Synthetic "+MODEL+"; scenario_sha256="+reg.digest(s)+"; origin_sha256="+reg.digest(o)
     p["workload"]["environment"]="Python standard library; "+MODEL+"; offline only"
+    if profile is not None:
+        profile.validate(s)
+        p["hypothesis"]=profile.HYPOTHESIS
+        p["scope"]="Synthetic "+profile.MODEL+"; scenario_sha256="+reg.digest(s)+"; origin_sha256="+reg.digest(o)
+        p["workload"]["environment"]="Python standard library; "+profile.MODEL+"; offline only"
+        p["criteria"].update(profile.CRITERIA)
     reg.validate_plan(p)
     return p
 
-def execute(source,source_id,root,ident,sha):
+def execute(source,source_id,root,ident,sha,profile=None):
     prior=base.check(source,source_id,sha)
     s=reg.read_json(source/"scenario.json")
     has_recipe=(source/"recipe.json").exists();has_receipt=(source/"builder.json").exists()
@@ -126,12 +132,14 @@ def execute(source,source_id,root,ident,sha):
         recipe=reg.read_json(source/"recipe.json")
     o=origin(s,source_id,recipe,sha)
     reg.require(prior["plan_sha256"]==o["source_plan_sha256"],"source plan mismatch")
-    p=plan(s,o,ident,sha)
+    p=plan(s,o,ident,sha,profile)
     root.mkdir(mode=0o700);(root/"artifacts").mkdir(mode=0o700)
     reg.publish_once(root/"scenario.json",s);reg.publish_once(root/"source.json",o)
     frozen=reg.register_plan(root,p)
-    obs=evaluate(s)
-    artifact=dict(schema=1,model=MODEL,revision=sha,scenario_sha256=reg.digest(s),
+    obs=evaluate(s) if profile is None else profile.evaluate(s)
+    model=MODEL if profile is None else profile.MODEL
+    limitations=LIMITATIONS if profile is None else profile.LIMITATIONS
+    artifact=dict(schema=1,model=model,revision=sha,scenario_sha256=reg.digest(s),
                   origin_sha256=reg.digest(o),plan_sha256=frozen["plan_sha256"],
                   environment=platform.python_version()+"; "+platform.system()+" "+platform.machine(),
                   observations=obs,promotion="NOT_AUTHORIZED")
@@ -140,34 +148,39 @@ def execute(source,source_id,root,ident,sha):
     status="PASS" if all(reg.check(p["criteria"][k],v) for k,v in metrics.items()) else "FAIL"
     result=dict(schema=1,id=ident,plan_sha256=frozen["plan_sha256"],candidate_sha=sha,lab_sha=sha,
         status=status,metrics=metrics,evidence=[dict(file=path.name,sha256=reg.checksum(reg.bounded_bytes(path)))],
-        limitations=LIMITATIONS)
+        limitations=limitations)
     summary=reg.register_result(root,result)
-    return summarize(summary,s,obs,sha)
+    return summarize(summary,s,obs,sha,profile)
 
-def summarize(summary,s,obs,sha):
-    return dict(**summary,simulation_status=summary["reported_status"],model=MODEL,revision=sha,
+def summarize(summary,s,obs,sha,profile=None):
+    model=MODEL if profile is None else profile.MODEL
+    limitations=LIMITATIONS if profile is None else profile.LIMITATIONS
+    out=dict(**summary,simulation_status=summary["reported_status"],model=model,revision=sha,
                 scenario_sha256=reg.digest(s),cars=len(s["cars"]),ticks_declared=s["ticks"],
                 metrics=obs["metrics"],trace_sha256=obs["trace_sha256"],
                 reference_trace_sha256=obs["reference_trace_sha256"],
-                elapsed_simulation_ms=obs["elapsed_simulation_ms"],limitations=LIMITATIONS)
+                elapsed_simulation_ms=obs["elapsed_simulation_ms"],limitations=limitations)
+    if profile is not None:
+        out["diagnostics"]=obs["diagnostics"]
+    return out
 
-def check(root,ident,sha):
+def check(root,ident,sha,profile=None):
     summary=reg.verify(root,ident)
     s=reg.read_json(root/"scenario.json");reg.require(s==base.normalize(s),"scenario order")
     o=reg.read_json(root/"source.json")
     reg.require(o==origin(s,o["source_id"],o["recipe"],sha),"source binding")
     p=reg.read_json(root/(ident+".plan.json"))
-    reg.require(p==plan(s,o,ident,sha),"execution plan binding")
+    reg.require(p==plan(s,o,ident,sha,profile),"execution plan binding")
     a=reg.read_json(root/"artifacts"/"simulation.json")
     reg.exact(a,"schema model revision scenario_sha256 origin_sha256 plan_sha256 environment observations promotion")
-    reg.require(a["schema"]==1 and a["model"]==MODEL and a["revision"]==sha and a["scenario_sha256"]==reg.digest(s)
+    reg.require(a["schema"]==1 and a["model"]==(MODEL if profile is None else profile.MODEL) and a["revision"]==sha and a["scenario_sha256"]==reg.digest(s)
                 and a["origin_sha256"]==reg.digest(o) and a["plan_sha256"]==summary["plan_sha256"]
                 and reg.nonempty(a["environment"]) and a["promotion"]=="NOT_AUTHORIZED","artifact binding")
     r=reg.read_json(root/(ident+".result.json"))
     reg.require(len(r["evidence"])==1 and r["evidence"][0]["file"]=="simulation.json","execution evidence")
-    obs=evaluate(s)
+    obs=evaluate(s) if profile is None else profile.evaluate(s)
     reg.require(obs==a["observations"] and r["metrics"]==obs["metrics"],"execution replay mismatch")
-    return summarize(summary,s,obs,sha)
+    return summarize(summary,s,obs,sha,profile)
 
 def add_commands(sub):
     for name in ("simulation-execute","simulation-execution-check"):
