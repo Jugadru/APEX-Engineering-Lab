@@ -1,0 +1,125 @@
+"""Transactional multi-tick integer-strip experiment, not sporting integration.
+
+Each request is generated from the current immutable snapshot and current
+environment only. Fixed manual commands are replayed from the scenario.
+Failure stops the episode at its last committed state; no fabricated progress.
+"""
+from . import registry as reg, racecraft_core as core, racecraft_collision as col
+from . import simulation_multiagent as multi, simulation_coupled as coupled
+from . import simulation_lateral as lat, simulation_runner as runner
+from . import simulation_foundation as base, simulation_competition as comp
+from . import simulation_events as events, simulation_predictive as pred
+from itertools import combinations, zip_longest
+
+def target_step(offset,old,target):
+    """Discrete acceleration-bounded target tracking with stopping distance."""
+    reg.require(type(target) is int,"target")
+    steps=range(max(-lat.STEP,old-lat.ACCEL),min(lat.STEP,old+lat.ACCEL)+1)
+    delta=target-offset
+    sign=1 if delta>=0 else -1
+    safe=[v for v in steps if 0<=sign*v and
+          sign*v+multi.stopping_distance(v)<=abs(delta)]
+    if safe:
+        return max(safe,key=lambda v:sign*v)
+    # Cannot stop on the requested target: brake rather than teleport.
+    return min(steps,key=lambda v:(abs(v),abs(delta-v),v))
+
+def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096):
+    result=multi.plan(snapshot,steps,remainders,desired,manual,weather,flag,
+                      node_limit=node_limit,reference=reference,stop_guard=True)
+    if result["selected"] is None:
+        return dict(status=result["status"],snapshot=snapshot,steps=dict(steps),
+                    remainders=dict(remainders),nodes=result["nodes"],fixed_pairs=result["fixed_pairs"])
+    rows=[];next_steps={};next_rem={}
+    for car in snapshot.cars:
+        speed,dy=result["selected"][car.id]
+        dx,rem=divmod(speed*50+remainders[car.id],1000)
+        rows.append(core.row(car.id,(car.progress_mm+dx)%snapshot.length_mm,
+                             car.lateral_mm+dy,speed))
+        next_steps[car.id]=dy
+        next_rem[car.id]=rem
+    nxt=core.Snapshot.from_rows(snapshot.tick+1,snapshot.length_mm,snapshot.half_width_mm,rows)
+    return dict(status="FEASIBLE",snapshot=nxt,steps=next_steps,remainders=next_rem,
+                nodes=result["nodes"],fixed_pairs=[],selected=result["selected"])
+
+def center_policy(snapshot,steps,weather,flag,ident,proposed):
+    car=snapshot.car(ident)
+    return proposed,target_step(car.lateral_mm,steps[ident],0)
+
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096):
+    s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
+    reg.require(s["tick_ms"]==50,"50 ms episode")
+    offsets=initial_offsets or {}
+    ids={c["car_id"] for c in s["cars"]}
+    reg.require(set(offsets)<=ids,"offset roster")
+    manual={c["car_id"] for c in s["cars"] if c["control"]=="manual"}
+    reg.require(all(offsets.get(i,0)==0 for i in manual),"manual initial lateral")
+    snap=core.Snapshot.from_rows(0,s["track_length_mm"],width,
+        [core.row(c["car_id"],c["progress_mm"],offsets.get(c["car_id"],0),c["speed_mmps"]) for c in s["cars"]])
+    steps={i:0 for i in sorted(ids)};rem=dict(steps)
+    commands={(c["tick"],c["car_id"]):c for c in s["commands"]}
+    timeline=(events.reference_timeline if reference else events.timeline)(s,cfg["calendar"])
+    for tick in range(s["ticks"]):
+        weather,flag,_=next(timeline)
+        desired={}
+        for c in s["cars"]:
+            i=c["car_id"];car=snap.car(i)
+            a,b=runner.pedals(c,commands.get((tick,i)),weather)
+            num=(6000*a-10000*b)*50
+            dv=(abs(num)//1000000)*(1 if num>=0 else -1)
+            proposed=max(0,min(120000,car.speed_mm_s+dv))
+            desired[i]=(proposed,0) if i in manual else policy(snap,dict(steps),weather,flag,i,proposed)
+        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit)
+        # Independent sweep check on every committed pair, including wrap.
+        violations=0;contacts=0;manual_errors=0;physical=0;boundary=0;flags=0
+        if out["status"]=="FEASIBLE":
+            endpoints={}
+            for car in snap.cars:
+                i=car.id;v,dy=out["selected"][i]
+                dx=(v*50+rem[i])//1000
+                endpoints[i]=col.endpoint(car.progress_mm+dx,car.lateral_mm+dy)
+                nc=out["snapshot"].car(i)
+                violations+=int(nc.progress_mm!=(car.progress_mm+dx)%snap.length_mm or
+                     nc.lateral_mm!=car.lateral_mm+dy or nc.speed_mm_s!=v or
+                     out["remainders"][i]!=(v*50+rem[i])%1000 or out["steps"][i]!=dy)
+                if i in manual:
+                    manual_errors+=int((v,dy)!=desired[i])
+                else:
+                    lo,hi=coupled.envelope(car.speed_mm_s,steps[i],dy,weather)
+                    physical+=int(not lo<=v<=hi or abs(dy)>lat.STEP or abs(dy-steps[i])>lat.ACCEL)
+                    stop=nc.lateral_mm+(1 if dy>=0 else -1)*multi.stopping_distance(dy)
+                    boundary+=int(abs(nc.lateral_mm)>width-1200 or abs(stop)>width-1200)
+                    flags+=int(v>pred.CAPS[flag])
+            for a,b in combinations(sorted(ids),2):
+                contacts+=int(col.oracle(snap,a,b,endpoints[a],endpoints[b])["contact"])
+                if flag!="green":
+                    for i,j in ((a,b),(b,a)):
+                        gap=(snap.car(j).progress_mm-snap.car(i).progress_mm)%snap.length_mm
+                        if i not in manual and 0<gap<=150000:
+                            flags+=int(endpoints[i]["progress_mm"]-snap.car(i).progress_mm>=
+                                 gap+endpoints[j]["progress_mm"]-snap.car(j).progress_mm)
+        yield dict(tick=tick,status=out["status"],nodes=out["nodes"],fixed_pairs=out["fixed_pairs"],
+                   snapshot=out["snapshot"].payload(),steps=out["steps"],remainders=out["remainders"],
+                   metrics=dict(invariants=violations,contacts=contacts,manual=manual_errors,
+                                physical=physical,boundary=boundary,flags=flags))
+        if out["status"]!="FEASIBLE":
+            break
+        snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
+
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096):
+    trace=[];ref_trace=[];last=None
+    count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
+    completed=0;max_nodes=0
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit),
+                            stream(row,width,policy,True,initial_offsets,node_limit)):
+        count["replay"]+=int(a!=b)
+        if b is not None:ref_trace.append(reg.digest(b))
+        if a is None:continue
+        trace.append(reg.digest(a));last=a
+        completed+=int(a["status"]=="FEASIBLE")
+        max_nodes=max(max_nodes,a["nodes"])
+        for k,v in a["metrics"].items():count[k]+=v
+    return dict(status="COMPLETE" if completed==row["scenario"]["ticks"] else last["status"],
+                ticks=completed,metrics=count,max_nodes=max_nodes,last=last,
+                trace_sha256=reg.digest(trace),reference_sha256=reg.digest(ref_trace),
+                promotion="NOT_AUTHORIZED")

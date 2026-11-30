@@ -10,7 +10,12 @@ from . import simulation_coupled as coupled, simulation_lateral as lat
 from . import simulation_agents as agents, simulation_predictive as pred
 from . import simulation_joint_search as joint
 
-def domains(snapshot, previous_steps, desired, manual, weather, flag):
+def stopping_distance(step):
+    """Distance still needed after this tick to stop under the step limit."""
+    v=abs(step)
+    return sum(range(v-lat.ACCEL,0,-lat.ACCEL))
+
+def domains(snapshot, previous_steps, desired, manual, weather, flag, stop_guard=False):
     ids={c.id for c in snapshot.cars}
     reg.require(ids==set(previous_steps)==set(desired) and set(manual)<=ids,"roster")
     reg.require(weather in ("dry","wet") and flag in pred.CAPS,"environment")
@@ -35,6 +40,10 @@ def domains(snapshot, previous_steps, desired, manual, weather, flag):
         for dy in (old-lat.ACCEL,old,old+lat.ACCEL,max(old-lat.ACCEL,min(old+lat.ACCEL,step))):
             if abs(dy)>lat.STEP or abs(car.lateral_mm+dy)>snapshot.half_width_mm-1200:
                 continue
+            if stop_guard:
+                stop=car.lateral_mm+dy+(1 if dy>=0 else -1)*stopping_distance(dy)
+                if abs(stop)>snapshot.half_width_mm-1200:
+                    continue
             lo,hi=coupled.envelope(car.speed_mm_s,old,dy,weather)
             hi=min(hi,pred.CAPS[flag])
             if lo>hi:
@@ -44,8 +53,8 @@ def domains(snapshot, previous_steps, desired, manual, weather, flag):
         out[i]=tuple(sorted(options,key=lambda a:(abs(a[1]-step),abs(a[0]-v),a)))
     return out
 
-def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False):
-    choices=domains(snapshot,previous_steps,desired,manual,weather,flag)
+def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False):
+    choices=domains(snapshot,previous_steps,desired,manual,weather,flag,stop_guard)
     cars={c.id:c for c in snapshot.cars}
     reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
     manual=set(manual)
