@@ -30,7 +30,7 @@ def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=Fals
     if result["selected"] is None:
         return dict(status=result["status"],snapshot=snapshot,steps=dict(steps),
                     remainders=dict(remainders),nodes=result["nodes"],fixed_pairs=result["fixed_pairs"],
-                    **({"pair_checks":result.get("pair_checks",0)} if solver in ("forward","sparse") else {}))
+                    **({"pair_checks":result.get("pair_checks",0)} if solver in ("forward","sparse","forward_filtered") else {}))
     rows=[];next_steps={};next_rem={}
     for car in snapshot.cars:
         speed,dy=result["selected"][car.id]
@@ -42,7 +42,7 @@ def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=Fals
     nxt=core.Snapshot.from_rows(snapshot.tick+1,snapshot.length_mm,snapshot.half_width_mm,rows)
     return dict(status="FEASIBLE",snapshot=nxt,steps=next_steps,remainders=next_rem,
                 nodes=result["nodes"],fixed_pairs=[],selected=result["selected"],
-                **({"pair_checks":result.get("pair_checks",0)} if solver in ("forward","sparse") else {}))
+                **({"pair_checks":result.get("pair_checks",0)} if solver in ("forward","sparse","forward_filtered") else {}))
 
 def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
@@ -102,7 +102,7 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                                  gap+endpoints[j]["progress_mm"]-snap.car(j).progress_mm)
         yield dict(tick=tick,status=out["status"],nodes=out["nodes"],fixed_pairs=out["fixed_pairs"],
                    snapshot=out["snapshot"].payload(),steps=out["steps"],remainders=out["remainders"],
-                   **({"pair_checks":out.get("pair_checks",0)} if solver in ("forward","sparse") else {}),
+                   **({"pair_checks":out.get("pair_checks",0)} if solver in ("forward","sparse","forward_filtered") else {}),
                    metrics=dict(invariants=violations,contacts=contacts,manual=manual_errors,
                                 physical=physical,boundary=boundary,flags=flags))
         if out["status"]!="FEASIBLE":
@@ -127,4 +127,4 @@ def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit
                 ticks=completed,metrics=count,max_nodes=max_nodes,last=last,
                 trace_sha256=reg.digest(trace),reference_sha256=reg.digest(ref_trace),
                 promotion="NOT_AUTHORIZED",
-                **({"pair_checks":pair_checks} if solver in ("forward","sparse") else {}))
+                **({"pair_checks":pair_checks} if solver in ("forward","sparse","forward_filtered") else {}))

@@ -38,7 +38,7 @@ def resolve(options, conflict, node_limit=4096):
     return dict(status="SEARCH_BUDGET" if exhausted else "NO_FEASIBLE_DISCRETE_OPTION",selected=None,nodes=nodes)
 
 
-def resolve_forward(options, conflict, node_limit=4096):
+def resolve_forward(options, conflict, node_limit=4096, edges=None):
     """MRV with forward checking, preserving the discrete feasibility problem.
 
     Node budget counts attempted assignments, as in resolve. Pair evaluations
@@ -50,6 +50,15 @@ def resolve_forward(options, conflict, node_limit=4096):
     ids=sorted(options)
     if not ids or len(ids)>24 or any(not options[i] for i in ids):
         return dict(status="EMPTY_DOMAIN",selected=None,nodes=0,pair_checks=0)
+    # Optional conservative graph: non-edges have no incompatible values.
+    # Keep the original MRV tie break and value order, even on failure.
+    adj=None
+    if edges is not None:
+        adj={i:set() for i in ids}
+        for i,k in edges:
+            if i==k or i not in adj or k not in adj:
+                raise ValueError("invalid graph edge")
+            adj[i].add(k);adj[k].add(i)
     selected={};cache={};nodes=0;exhausted=False
     def incompatible(i,a,j,b):
         key=(i,a,j,b) if i<j else (j,b,i,a)
@@ -70,7 +79,8 @@ def resolve_forward(options, conflict, node_limit=4096):
             for k in sorted(domains):
                 if k==i:
                     continue
-                values=tuple(b for b in domains[k] if not incompatible(i,a,k,b))
+                values=(domains[k] if adj is not None and k not in adj[i] else
+                        tuple(b for b in domains[k] if not incompatible(i,a,k,b)))
                 if not values:
                     break
                 reduced[k]=values

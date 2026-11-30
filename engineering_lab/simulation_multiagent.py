@@ -89,7 +89,7 @@ def interaction_edges(snapshot,choices,remainders,manual,flag):
     return edges
 
 def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy"):
-    reg.require(solver in ("legacy","forward","sparse"),"joint solver")
+    reg.require(solver in ("legacy","forward","sparse","forward_filtered"),"joint solver")
     choices=domains(snapshot,previous_steps,desired,manual,weather,flag,stop_guard)
     cars={c.id:c for c in snapshot.cars}
     reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
@@ -115,9 +115,12 @@ def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_lim
            if contact(i,choices[i][0],j,choices[j][0])]
     if fixed:
         return dict(status="FIXED_MANUAL_CONTACT",selected=None,nodes=0,fixed_pairs=fixed)
-    if solver=="sparse":
+    if solver in ("sparse","forward_filtered"):
         edges=interaction_edges(snapshot,choices,remainders,manual,flag)
-        out=joint.resolve_sparse(choices,conflict,edges,node_limit)
+        if solver=="sparse":
+            out=joint.resolve_sparse(choices,conflict,edges,node_limit)
+        else:
+            out=joint.resolve_forward(choices,conflict,node_limit,edges=edges)
         out["graph_edges"]=len(edges)
     else:
         solve=joint.resolve_forward if solver=="forward" else joint.resolve
