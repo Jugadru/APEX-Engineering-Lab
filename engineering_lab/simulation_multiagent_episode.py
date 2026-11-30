@@ -49,7 +49,8 @@ def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
     return proposed,target_step(car.lateral_mm,steps[ident],0)
 
-def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original"):
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False):
+    reg.require(type(diagnostics) is bool,"diagnostics flag")
     reg.require(audit in ("fraction","integer"),"joint audit")
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
     reg.require(s["tick_ms"]==50,"50 ms episode")
@@ -108,7 +109,12 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                         if i not in manual and 0<gap<=150000:
                             flags+=int(endpoints[i]["progress_mm"]-snap.car(i).progress_mm>=
                                  gap+endpoints[j]["progress_mm"]-snap.car(j).progress_mm)
+        detail={}
+        if diagnostics and out["status"]!="FEASIBLE":
+            from . import simulation_joint_diagnostics as diag
+            detail["failure"]=diag.inspect(snap,steps,rem,desired,manual,weather,flag,out)
         yield dict(tick=tick,status=out["status"],nodes=out["nodes"],fixed_pairs=out["fixed_pairs"],
+                   **detail,
                    snapshot=out["snapshot"].payload(),steps=out["steps"],remainders=out["remainders"],
                    **({"pair_checks":out.get("pair_checks",0)} if solver in ("forward","sparse","forward_filtered") else {}),
                    metrics=dict(invariants=violations,contacts=contacts,manual=manual_errors,
@@ -117,12 +123,12 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             break
         snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
 
-def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original"):
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False):
     trace=[];ref_trace=[];last=None
     count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
     completed=0;max_nodes=0;pair_checks=0
-    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel),
-                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel)):
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel,diagnostics),
+                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel,diagnostics)):
         count["replay"]+=int(a!=b)
         if b is not None:ref_trace.append(reg.digest(b))
         if a is None:continue
