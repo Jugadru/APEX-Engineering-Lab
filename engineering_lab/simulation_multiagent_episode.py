@@ -25,9 +25,9 @@ def target_step(offset,old,target):
     # Cannot stop on the requested target: brake rather than teleport.
     return min(steps,key=lambda v:(abs(v),abs(delta-v),v))
 
-def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096,solver="legacy"):
+def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096,solver="legacy",kernel="original"):
     result=multi.plan(snapshot,steps,remainders,desired,manual,weather,flag,
-                      node_limit=node_limit,reference=reference,stop_guard=True,solver=solver)
+                      node_limit=node_limit,reference=reference,stop_guard=True,solver=solver,kernel=kernel)
     if result["selected"] is None:
         return dict(status=result["status"],snapshot=snapshot,steps=dict(steps),
                     remainders=dict(remainders),nodes=result["nodes"],fixed_pairs=result["fixed_pairs"],
@@ -49,7 +49,7 @@ def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
     return proposed,target_step(car.lateral_mm,steps[ident],0)
 
-def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction"):
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original"):
     reg.require(audit in ("fraction","integer"),"joint audit")
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
     reg.require(s["tick_ms"]==50,"50 ms episode")
@@ -73,7 +73,7 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             dv=(abs(num)//1000000)*(1 if num>=0 else -1)
             proposed=max(0,min(120000,car.speed_mm_s+dv))
             desired[i]=(proposed,0) if i in manual else policy(snap,dict(steps),weather,flag,i,proposed)
-        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit,solver)
+        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit,solver,kernel)
         # Independent sweep check on every committed pair, including wrap.
         violations=0;contacts=0;manual_errors=0;physical=0;boundary=0;flags=0
         if out["status"]=="FEASIBLE":
@@ -117,12 +117,12 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             break
         snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
 
-def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction"):
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original"):
     trace=[];ref_trace=[];last=None
     count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
     completed=0;max_nodes=0;pair_checks=0
-    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit),
-                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit)):
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel),
+                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel)):
         count["replay"]+=int(a!=b)
         if b is not None:ref_trace.append(reg.digest(b))
         if a is None:continue

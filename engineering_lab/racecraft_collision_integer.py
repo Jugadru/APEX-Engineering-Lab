@@ -75,3 +75,41 @@ def contacts(snapshot,endpoints):
         if first is not None:
             hits.append((i,j,result(first)))
     return hits
+
+
+class PreparedContacts:
+    """Lazy motion cache owned by one immutable snapshot, never across ticks.
+
+    Keyed by actual endpoint rather than requested speed: distinct options
+    with the same integer displacement share the same geometric motion.
+    The existing motion validator is called before a cache entry is created.
+    """
+    def __init__(self,snapshot):
+        self.snapshot=snapshot
+        self.moves={}
+        self.requests=0
+
+    def motion(self,ident,end):
+        self.requests+=1
+        # Validate the endpoint shape before using it as a cache key.
+        reg.exact(end,"progress_mm lateral_mm")
+        x,y=end["progress_mm"],end["lateral_mm"]
+        # bool and float must not alias a previously validated integer.
+        reg.require(type(x) is int and type(y) is int,"integer endpoint")
+        key=(ident,x,y)
+        # Validate ID type before dictionary lookup (bool == int).
+        reg.require(type(ident) is int,"integer car id")
+        if key not in self.moves:
+            car,x,y=col.motion(self.snapshot,ident,end)
+            self.moves[key]=(car.progress_mm,x-car.progress_mm,
+                             car.lateral_mm,y-car.lateral_mm)
+        return self.moves[key]
+
+    def first(self,aid,bid,ea,eb):
+        reg.require(aid!=bid,"distinct pair")
+        a,da,b,db=self.motion(aid,ea)
+        c,dc,d,dd=self.motion(bid,eb)
+        return first_boundary(c-a,dc-da,d-b,dd-db,self.snapshot.length_mm)
+
+    def contact(self,aid,bid,ea,eb):
+        return self.first(aid,bid,ea,eb) is not None

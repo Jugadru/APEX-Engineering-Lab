@@ -9,6 +9,7 @@ from . import registry as reg, racecraft_collision as collision
 from . import simulation_coupled as coupled, simulation_lateral as lat
 from . import simulation_agents as agents, simulation_predictive as pred
 from . import simulation_joint_search as joint
+from . import racecraft_collision_integer as integer
 
 def stopping_distance(step):
     """Distance still needed after this tick to stop under the step limit."""
@@ -88,26 +89,52 @@ def interaction_edges(snapshot,choices,remainders,manual,flag):
             edges.append((i,k))
     return edges
 
-def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy"):
+def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy",kernel="original"):
     reg.require(solver in ("legacy","forward","sparse","forward_filtered"),"joint solver")
+    reg.require(kernel in ("original","prepared"),"joint contact kernel")
     choices=domains(snapshot,previous_steps,desired,manual,weather,flag,stop_guard)
     cars={c.id:c for c in snapshot.cars}
     reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
     manual=set(manual)
+    prepared=integer.PreparedContacts(snapshot) if kernel=="prepared" and not reference else None
+    # Option and gap caches are scoped to this one invocation. No data
+    # survives a new tick, weather, flag, remainder or snapshot.
+    advances={};endpoints={};gaps={}
     def advance(i,a):
-        return (a[0]*50+remainders[i])//1000
+        if prepared is None:
+            return (a[0]*50+remainders[i])//1000
+        key=(i,a[0])
+        if key not in advances:
+            advances[key]=(a[0]*50+remainders[i])//1000
+        return advances[key]
     def endpoint(i,a):
         c=cars[i]
-        return collision.endpoint(c.progress_mm+advance(i,a),c.lateral_mm+a[1])
+        dx=advance(i,a)
+        if prepared is None:
+            return collision.endpoint(c.progress_mm+dx,c.lateral_mm+a[1])
+        key=(i,dx,a[1])
+        if key not in endpoints:
+            endpoints[key]=collision.endpoint(c.progress_mm+dx,c.lateral_mm+a[1])
+        return endpoints[key]
     check=collision.oracle if reference else collision.contact
     def contact(i,a,j,b):
-        return check(snapshot,i,j,endpoint(i,a),endpoint(j,b))["contact"]
+        ea,eb=endpoint(i,a),endpoint(j,b)
+        if prepared is not None:
+            return prepared.contact(i,j,ea,eb)
+        return check(snapshot,i,j,ea,eb)["contact"]
+    def forward_gap(i,j):
+        if prepared is None:
+            return (cars[j].progress_mm-cars[i].progress_mm)%snapshot.length_mm
+        key=(i,j)
+        if key not in gaps:
+            gaps[key]=(cars[j].progress_mm-cars[i].progress_mm)%snapshot.length_mm
+        return gaps[key]
     def conflict(i,a,j,b):
         if contact(i,a,j,b):
             return True
         if flag!="green":
             for x,u,y,v in ((i,a,j,b),(j,b,i,a)):
-                gap=(cars[y].progress_mm-cars[x].progress_mm)%snapshot.length_mm
+                gap=forward_gap(x,y)
                 if x not in manual and 0<gap<=agents.RADIUS and advance(x,u)>=gap+advance(y,v):
                     return True
         return False
