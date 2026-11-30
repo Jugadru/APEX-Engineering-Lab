@@ -53,8 +53,43 @@ def domains(snapshot, previous_steps, desired, manual, weather, flag, stop_guard
         out[i]=tuple(sorted(options,key=lambda a:(abs(a[1]-step),abs(a[0]-v),a)))
     return out
 
+def interaction_edges(snapshot,choices,remainders,manual,flag):
+    """Conservative swept bounds over all options, including periodic images.
+
+    A pair is omitted only if every option pair is contact-free and cannot
+    violate the existing non-green crossing constraint. Integer arithmetic.
+    """
+    cars={c.id:c for c in snapshot.cars}
+    if any(not choices[i] for i in cars):
+        return []
+    bounds={}
+    for i in sorted(cars):
+        dx=[(v*50+remainders[i])//1000 for v,_ in choices[i]]
+        dy=[step for _,step in choices[i]]
+        bounds[i]=(min(dx),max(dx),min(dy),max(dy))
+    edges=[]
+    L=snapshot.length_mm
+    for i,k in combinations(sorted(cars),2):
+        a,b=cars[i],cars[k]
+        al,ah,ay,az=bounds[i];bl,bh,by,bz=bounds[k]
+        x=b.progress_mm-a.progress_mm
+        y=b.lateral_mm-a.lateral_mm
+        xl=min(x,x+bl-ah);xh=max(x,x+bh-al)
+        yl=min(y,y+by-az);yh=max(y,y+bz-ay)
+        contact=(yl<=collision.LAT and yh>=-collision.LAT and
+                 -((-(xl-collision.LONG))//L)<=(xh+collision.LONG)//L)
+        crossing=False
+        if flag!="green":
+            for u,v,high,low in ((i,k,ah,bl),(k,i,bh,al)):
+                gap=(cars[v].progress_mm-cars[u].progress_mm)%L
+                if u not in manual and 0<gap<=agents.RADIUS and high>=gap+low:
+                    crossing=True
+        if contact or crossing:
+            edges.append((i,k))
+    return edges
+
 def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy"):
-    reg.require(solver in ("legacy","forward"),"joint solver")
+    reg.require(solver in ("legacy","forward","sparse"),"joint solver")
     choices=domains(snapshot,previous_steps,desired,manual,weather,flag,stop_guard)
     cars={c.id:c for c in snapshot.cars}
     reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
@@ -80,7 +115,12 @@ def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_lim
            if contact(i,choices[i][0],j,choices[j][0])]
     if fixed:
         return dict(status="FIXED_MANUAL_CONTACT",selected=None,nodes=0,fixed_pairs=fixed)
-    solve=joint.resolve_forward if solver=="forward" else joint.resolve
-    out=solve(choices,conflict,node_limit)
+    if solver=="sparse":
+        edges=interaction_edges(snapshot,choices,remainders,manual,flag)
+        out=joint.resolve_sparse(choices,conflict,edges,node_limit)
+        out["graph_edges"]=len(edges)
+    else:
+        solve=joint.resolve_forward if solver=="forward" else joint.resolve
+        out=solve(choices,conflict,node_limit)
     out["fixed_pairs"]=[]
     return out
