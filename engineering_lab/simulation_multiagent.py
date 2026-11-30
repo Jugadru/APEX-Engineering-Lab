@@ -1,0 +1,75 @@
+"""One-tick multi-agent challenger on the integer 50 ms straight strip.
+
+Frozen snapshot and immutable manual endpoints; no write to sporting state.
+Uses the existing acceleration ellipse and exact periodic swept collision
+oracle. Discrete speed/step alternatives only; no horizon or calibration.
+"""
+from itertools import combinations
+from . import registry as reg, racecraft_collision as collision
+from . import simulation_coupled as coupled, simulation_lateral as lat
+from . import simulation_agents as agents, simulation_predictive as pred
+from . import simulation_joint_search as joint
+
+def domains(snapshot, previous_steps, desired, manual, weather, flag):
+    ids={c.id for c in snapshot.cars}
+    reg.require(ids==set(previous_steps)==set(desired) and set(manual)<=ids,"roster")
+    reg.require(weather in ("dry","wet") and flag in pred.CAPS,"environment")
+    out={}
+    for car in snapshot.cars:
+        i=car.id
+        old=previous_steps[i]
+        v,step=desired[i]
+        reg.require(car.active and type(old) is int and abs(old)<=lat.STEP
+                    and type(v) is int and 0<=v<=120000 and type(step) is int
+                    and abs(step)<=lat.STEP and abs(car.lateral_mm)<=snapshot.half_width_mm-1200,
+                    "joint input")
+        if i in manual:
+            # Manual longitudinal request is supplied by the existing command
+            # executor. Preserve it, not an automatically generated substitute.
+            reg.require(abs(step-old)<=lat.ACCEL and
+                        abs(car.lateral_mm+step)<=snapshot.half_width_mm-1200,
+                        "manual endpoint outside geometry")
+            out[i]=((v,step),)
+            continue
+        options=set()
+        for dy in (old-lat.ACCEL,old,old+lat.ACCEL,max(old-lat.ACCEL,min(old+lat.ACCEL,step))):
+            if abs(dy)>lat.STEP or abs(car.lateral_mm+dy)>snapshot.half_width_mm-1200:
+                continue
+            lo,hi=coupled.envelope(car.speed_mm_s,old,dy,weather)
+            hi=min(hi,pred.CAPS[flag])
+            if lo>hi:
+                continue
+            for speed in (lo,hi,max(lo,min(hi,v)),max(lo,min(hi,car.speed_mm_s))):
+                options.add((speed,dy))
+        out[i]=tuple(sorted(options,key=lambda a:(abs(a[1]-step),abs(a[0]-v),a)))
+    return out
+
+def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False):
+    choices=domains(snapshot,previous_steps,desired,manual,weather,flag)
+    cars={c.id:c for c in snapshot.cars}
+    reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
+    manual=set(manual)
+    def advance(i,a):
+        return (a[0]*50+remainders[i])//1000
+    def endpoint(i,a):
+        c=cars[i]
+        return collision.endpoint(c.progress_mm+advance(i,a),c.lateral_mm+a[1])
+    check=collision.oracle if reference else collision.contact
+    def contact(i,a,j,b):
+        return check(snapshot,i,j,endpoint(i,a),endpoint(j,b))["contact"]
+    def conflict(i,a,j,b):
+        if contact(i,a,j,b):
+            return True
+        if flag!="green":
+            for x,u,y,v in ((i,a,j,b),(j,b,i,a)):
+                gap=(cars[y].progress_mm-cars[x].progress_mm)%snapshot.length_mm
+                if x not in manual and 0<gap<=agents.RADIUS and advance(x,u)>=gap+advance(y,v):
+                    return True
+        return False
+    fixed=[(i,j) for i,j in combinations(sorted(manual),2)
+           if contact(i,choices[i][0],j,choices[j][0])]
+    if fixed:
+        return dict(status="FIXED_MANUAL_CONTACT",selected=None,nodes=0,fixed_pairs=fixed)
+    out=joint.resolve(choices,conflict,node_limit)
+    out["fixed_pairs"]=[]
+    return out
