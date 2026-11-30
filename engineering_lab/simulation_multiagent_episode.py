@@ -10,6 +10,7 @@ from . import simulation_lateral as lat, simulation_runner as runner
 from . import simulation_foundation as base, simulation_competition as comp
 from . import simulation_events as events, simulation_predictive as pred
 from itertools import combinations, zip_longest
+from . import racecraft_collision_integer as integer_audit
 
 def target_step(offset,old,target):
     """Discrete acceleration-bounded target tracking with stopping distance."""
@@ -48,7 +49,8 @@ def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
     return proposed,target_step(car.lateral_mm,steps[ident],0)
 
-def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy"):
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction"):
+    reg.require(audit in ("fraction","integer"),"joint audit")
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
     reg.require(s["tick_ms"]==50,"50 ms episode")
     offsets=initial_offsets or {}
@@ -92,8 +94,14 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                     stop=nc.lateral_mm+(1 if dy>=0 else -1)*multi.stopping_distance(dy)
                     boundary+=int(abs(nc.lateral_mm)>width-1200 or abs(stop)>width-1200)
                     flags+=int(v>pred.CAPS[flag])
+            # Candidate validates each endpoint once; reference always retains
+            # the full, original Fraction boundary-event oracle for every pair.
+            fast_audit=audit=="integer" and not reference
+            if fast_audit:
+                contacts=len(integer_audit.contacts(snap,endpoints))
             for a,b in combinations(sorted(ids),2):
-                contacts+=int(col.oracle(snap,a,b,endpoints[a],endpoints[b])["contact"])
+                if not fast_audit:
+                    contacts+=int(col.oracle(snap,a,b,endpoints[a],endpoints[b])["contact"])
                 if flag!="green":
                     for i,j in ((a,b),(b,a)):
                         gap=(snap.car(j).progress_mm-snap.car(i).progress_mm)%snap.length_mm
@@ -109,12 +117,12 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             break
         snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
 
-def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy"):
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction"):
     trace=[];ref_trace=[];last=None
     count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
     completed=0;max_nodes=0;pair_checks=0
-    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver),
-                            stream(row,width,policy,True,initial_offsets,node_limit,solver)):
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit),
+                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit)):
         count["replay"]+=int(a!=b)
         if b is not None:ref_trace.append(reg.digest(b))
         if a is None:continue
