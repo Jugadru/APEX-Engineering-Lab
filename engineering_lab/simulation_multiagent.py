@@ -53,7 +53,8 @@ def domains(snapshot, previous_steps, desired, manual, weather, flag, stop_guard
         out[i]=tuple(sorted(options,key=lambda a:(abs(a[1]-step),abs(a[0]-v),a)))
     return out
 
-def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False):
+def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy"):
+    reg.require(solver in ("legacy","forward"),"joint solver")
     choices=domains(snapshot,previous_steps,desired,manual,weather,flag,stop_guard)
     cars={c.id:c for c in snapshot.cars}
     reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
@@ -79,6 +80,7 @@ def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_lim
            if contact(i,choices[i][0],j,choices[j][0])]
     if fixed:
         return dict(status="FIXED_MANUAL_CONTACT",selected=None,nodes=0,fixed_pairs=fixed)
-    out=joint.resolve(choices,conflict,node_limit)
+    solve=joint.resolve_forward if solver=="forward" else joint.resolve
+    out=solve(choices,conflict,node_limit)
     out["fixed_pairs"]=[]
     return out

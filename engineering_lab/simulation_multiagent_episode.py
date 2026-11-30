@@ -24,12 +24,13 @@ def target_step(offset,old,target):
     # Cannot stop on the requested target: brake rather than teleport.
     return min(steps,key=lambda v:(abs(v),abs(delta-v),v))
 
-def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096):
+def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096,solver="legacy"):
     result=multi.plan(snapshot,steps,remainders,desired,manual,weather,flag,
-                      node_limit=node_limit,reference=reference,stop_guard=True)
+                      node_limit=node_limit,reference=reference,stop_guard=True,solver=solver)
     if result["selected"] is None:
         return dict(status=result["status"],snapshot=snapshot,steps=dict(steps),
-                    remainders=dict(remainders),nodes=result["nodes"],fixed_pairs=result["fixed_pairs"])
+                    remainders=dict(remainders),nodes=result["nodes"],fixed_pairs=result["fixed_pairs"],
+                    **({"pair_checks":result.get("pair_checks",0)} if solver=="forward" else {}))
     rows=[];next_steps={};next_rem={}
     for car in snapshot.cars:
         speed,dy=result["selected"][car.id]
@@ -40,13 +41,14 @@ def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=Fals
         next_rem[car.id]=rem
     nxt=core.Snapshot.from_rows(snapshot.tick+1,snapshot.length_mm,snapshot.half_width_mm,rows)
     return dict(status="FEASIBLE",snapshot=nxt,steps=next_steps,remainders=next_rem,
-                nodes=result["nodes"],fixed_pairs=[],selected=result["selected"])
+                nodes=result["nodes"],fixed_pairs=[],selected=result["selected"],
+                **({"pair_checks":result.get("pair_checks",0)} if solver=="forward" else {}))
 
 def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
     return proposed,target_step(car.lateral_mm,steps[ident],0)
 
-def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096):
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy"):
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
     reg.require(s["tick_ms"]==50,"50 ms episode")
     offsets=initial_offsets or {}
@@ -69,7 +71,7 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             dv=(abs(num)//1000000)*(1 if num>=0 else -1)
             proposed=max(0,min(120000,car.speed_mm_s+dv))
             desired[i]=(proposed,0) if i in manual else policy(snap,dict(steps),weather,flag,i,proposed)
-        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit)
+        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit,solver)
         # Independent sweep check on every committed pair, including wrap.
         violations=0;contacts=0;manual_errors=0;physical=0;boundary=0;flags=0
         if out["status"]=="FEASIBLE":
@@ -100,26 +102,29 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                                  gap+endpoints[j]["progress_mm"]-snap.car(j).progress_mm)
         yield dict(tick=tick,status=out["status"],nodes=out["nodes"],fixed_pairs=out["fixed_pairs"],
                    snapshot=out["snapshot"].payload(),steps=out["steps"],remainders=out["remainders"],
+                   **({"pair_checks":out.get("pair_checks",0)} if solver=="forward" else {}),
                    metrics=dict(invariants=violations,contacts=contacts,manual=manual_errors,
                                 physical=physical,boundary=boundary,flags=flags))
         if out["status"]!="FEASIBLE":
             break
         snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
 
-def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096):
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy"):
     trace=[];ref_trace=[];last=None
     count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
-    completed=0;max_nodes=0
-    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit),
-                            stream(row,width,policy,True,initial_offsets,node_limit)):
+    completed=0;max_nodes=0;pair_checks=0
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver),
+                            stream(row,width,policy,True,initial_offsets,node_limit,solver)):
         count["replay"]+=int(a!=b)
         if b is not None:ref_trace.append(reg.digest(b))
         if a is None:continue
         trace.append(reg.digest(a));last=a
         completed+=int(a["status"]=="FEASIBLE")
         max_nodes=max(max_nodes,a["nodes"])
+        pair_checks+=a.get("pair_checks",0)
         for k,v in a["metrics"].items():count[k]+=v
     return dict(status="COMPLETE" if completed==row["scenario"]["ticks"] else last["status"],
                 ticks=completed,metrics=count,max_nodes=max_nodes,last=last,
                 trace_sha256=reg.digest(trace),reference_sha256=reg.digest(ref_trace),
-                promotion="NOT_AUTHORIZED")
+                promotion="NOT_AUTHORIZED",
+                **({"pair_checks":pair_checks} if solver=="forward" else {}))
