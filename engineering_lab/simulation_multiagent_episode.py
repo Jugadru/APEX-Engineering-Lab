@@ -50,9 +50,13 @@ def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
     return proposed,target_step(car.lateral_mm,steps[ident],0)
 
-def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None,manual_contact_mode="strict"):
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None,manual_contact_mode="strict",fleet_policy_factory=None):
     reg.require(manual_contact_mode in ("strict","record"),"manual contact mode")
     reg.require(fleet_policy is None or callable(fleet_policy),"fleet policy")
+    reg.require(fleet_policy_factory is None or (fleet_policy is None and callable(fleet_policy_factory)),"fleet policy factory")
+    if fleet_policy_factory is not None:
+        fleet_policy=fleet_policy_factory()
+        reg.require(callable(fleet_policy),"episode policy instance")
     reg.require(type(diagnostics) is bool,"diagnostics flag")
     reg.require(audit in ("fraction","integer"),"joint audit")
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
@@ -124,6 +128,8 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                             flags+=int(endpoints[i]["progress_mm"]-snap.car(i).progress_mm>=
                                  gap+endpoints[j]["progress_mm"]-snap.car(j).progress_mm)
         detail={}
+        if fleet_policy_factory is not None and hasattr(fleet_policy,"evidence"):
+            detail["maneuver_requests"]=fleet_policy.evidence()
         if manual_contact_mode=="record":
             fixed_hits=[(a,b) for a,b in hit_pairs if a in manual and b in manual]
             manual_hits=len(fixed_hits);other_hits=contacts-manual_hits
@@ -146,14 +152,14 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             break
         snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
 
-def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None,manual_contact_mode="strict"):
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None,manual_contact_mode="strict",fleet_policy_factory=None):
     trace=[];ref_trace=[];last=None
     count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
     if manual_contact_mode=="record":
         count.update(fixed_manual_contacts=0,other_contacts=0,classification_errors=0)
     completed=0;max_nodes=0;pair_checks=0
-    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy,manual_contact_mode),
-                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy,manual_contact_mode)):
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy,manual_contact_mode,fleet_policy_factory),
+                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy,manual_contact_mode,fleet_policy_factory)):
         count["replay"]+=int(a!=b)
         if b is not None:ref_trace.append(reg.digest(b))
         if a is None:continue
