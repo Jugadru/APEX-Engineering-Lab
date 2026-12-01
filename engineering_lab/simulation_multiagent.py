@@ -89,9 +89,10 @@ def interaction_edges(snapshot,choices,remainders,manual,flag):
             edges.append((i,k))
     return edges
 
-def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy",kernel="original"):
+def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_limit=4096,reference=False,stop_guard=False,solver="legacy",kernel="original",manual_contact_mode="strict"):
     reg.require(solver in ("legacy","forward","sparse","forward_filtered"),"joint solver")
     reg.require(kernel in ("original","prepared"),"joint contact kernel")
+    reg.require(manual_contact_mode in ("strict","record"),"manual contact mode")
     choices=domains(snapshot,previous_steps,desired,manual,weather,flag,stop_guard)
     cars={c.id:c for c in snapshot.cars}
     reg.require(set(remainders)==set(cars) and all(type(v) is int and 0<=v<1000 for v in remainders.values()),"remainders")
@@ -130,6 +131,10 @@ def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_lim
             gaps[key]=(cars[j].progress_mm-cars[i].progress_mm)%snapshot.length_mm
         return gaps[key]
     def conflict(i,a,j,b):
+        # Only immutable manual/manual motions may be recorded rather than
+        # blocking diagnostic continuation. Every automatic pair remains hard.
+        if manual_contact_mode=="record" and i in manual and j in manual:
+            return False
         if contact(i,a,j,b):
             return True
         if flag!="green":
@@ -140,7 +145,7 @@ def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_lim
         return False
     fixed=[(i,j) for i,j in combinations(sorted(manual),2)
            if contact(i,choices[i][0],j,choices[j][0])]
-    if fixed:
+    if fixed and manual_contact_mode=="strict":
         return dict(status="FIXED_MANUAL_CONTACT",selected=None,nodes=0,fixed_pairs=fixed)
     if solver in ("sparse","forward_filtered"):
         edges=interaction_edges(snapshot,choices,remainders,manual,flag)
@@ -152,5 +157,5 @@ def plan(snapshot,previous_steps,remainders,desired,manual,weather,flag,node_lim
     else:
         solve=joint.resolve_forward if solver=="forward" else joint.resolve
         out=solve(choices,conflict,node_limit)
-    out["fixed_pairs"]=[]
+    out["fixed_pairs"]=fixed if manual_contact_mode=="record" else []
     return out

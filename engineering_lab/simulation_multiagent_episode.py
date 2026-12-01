@@ -25,9 +25,10 @@ def target_step(offset,old,target):
     # Cannot stop on the requested target: brake rather than teleport.
     return min(steps,key=lambda v:(abs(v),abs(delta-v),v))
 
-def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096,solver="legacy",kernel="original"):
+def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=False,node_limit=4096,solver="legacy",kernel="original",manual_contact_mode="strict"):
     result=multi.plan(snapshot,steps,remainders,desired,manual,weather,flag,
-                      node_limit=node_limit,reference=reference,stop_guard=True,solver=solver,kernel=kernel)
+                      node_limit=node_limit,reference=reference,stop_guard=True,solver=solver,kernel=kernel,
+                      manual_contact_mode=manual_contact_mode)
     if result["selected"] is None:
         return dict(status=result["status"],snapshot=snapshot,steps=dict(steps),
                     remainders=dict(remainders),nodes=result["nodes"],fixed_pairs=result["fixed_pairs"],
@@ -42,14 +43,15 @@ def advance(snapshot,steps,remainders,desired,manual,weather,flag,reference=Fals
         next_rem[car.id]=rem
     nxt=core.Snapshot.from_rows(snapshot.tick+1,snapshot.length_mm,snapshot.half_width_mm,rows)
     return dict(status="FEASIBLE",snapshot=nxt,steps=next_steps,remainders=next_rem,
-                nodes=result["nodes"],fixed_pairs=[],selected=result["selected"],
+                nodes=result["nodes"],fixed_pairs=result["fixed_pairs"],selected=result["selected"],
                 **({"pair_checks":result.get("pair_checks",0)} if solver in ("forward","sparse","forward_filtered") else {}))
 
 def center_policy(snapshot,steps,weather,flag,ident,proposed):
     car=snapshot.car(ident)
     return proposed,target_step(car.lateral_mm,steps[ident],0)
 
-def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None):
+def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None,manual_contact_mode="strict"):
+    reg.require(manual_contact_mode in ("strict","record"),"manual contact mode")
     reg.require(fleet_policy is None or callable(fleet_policy),"fleet policy")
     reg.require(type(diagnostics) is bool,"diagnostics flag")
     reg.require(audit in ("fraction","integer"),"joint audit")
@@ -79,9 +81,10 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             requests=fleet_policy(snap,dict(steps),weather,flag,dict(desired),frozenset(manual))
             reg.require(set(requests)==ids and all(requests[i]==desired[i] for i in manual),"fleet policy manual authority")
             desired=requests
-        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit,solver,kernel)
+        out=advance(snap,steps,rem,desired,manual,weather,flag,reference,node_limit,solver,kernel,manual_contact_mode)
         # Independent sweep check on every committed pair, including wrap.
         violations=0;contacts=0;manual_errors=0;physical=0;boundary=0;flags=0
+        hit_pairs=[];manual_hits=0;other_hits=0;classification_errors=0
         if out["status"]=="FEASIBLE":
             endpoints={}
             for car in snap.cars:
@@ -104,10 +107,16 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             # the full, original Fraction boundary-event oracle for every pair.
             fast_audit=audit=="integer" and not reference
             if fast_audit:
-                contacts=len(integer_audit.contacts(snap,endpoints))
+                hits=integer_audit.contacts(snap,endpoints)
+                contacts=len(hits)
+                if manual_contact_mode=="record":
+                    hit_pairs=[(a,b) for a,b,_ in hits]
             for a,b in combinations(sorted(ids),2):
                 if not fast_audit:
-                    contacts+=int(col.oracle(snap,a,b,endpoints[a],endpoints[b])["contact"])
+                    hit=col.oracle(snap,a,b,endpoints[a],endpoints[b])["contact"]
+                    contacts+=int(hit)
+                    if hit and manual_contact_mode=="record":
+                        hit_pairs.append((a,b))
                 if flag!="green":
                     for i,j in ((a,b),(b,a)):
                         gap=(snap.car(j).progress_mm-snap.car(i).progress_mm)%snap.length_mm
@@ -115,6 +124,13 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                             flags+=int(endpoints[i]["progress_mm"]-snap.car(i).progress_mm>=
                                  gap+endpoints[j]["progress_mm"]-snap.car(j).progress_mm)
         detail={}
+        if manual_contact_mode=="record":
+            fixed_hits=[(a,b) for a,b in hit_pairs if a in manual and b in manual]
+            manual_hits=len(fixed_hits);other_hits=contacts-manual_hits
+            if out["status"]=="FEASIBLE":
+                classification_errors=int(fixed_hits!=out["fixed_pairs"])
+            detail["contact_pairs"]=[list(pair) for pair in hit_pairs]
+            detail["contact_scope"]="KINEMATIC_REPLAY_NO_IMPACT_RESPONSE"
         if diagnostics and out["status"]!="FEASIBLE":
             from . import simulation_joint_diagnostics as diag
             detail["failure"]=diag.inspect(snap,steps,rem,desired,manual,weather,flag,out)
@@ -123,17 +139,21 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
                    snapshot=out["snapshot"].payload(),steps=out["steps"],remainders=out["remainders"],
                    **({"pair_checks":out.get("pair_checks",0)} if solver in ("forward","sparse","forward_filtered") else {}),
                    metrics=dict(invariants=violations,contacts=contacts,manual=manual_errors,
-                                physical=physical,boundary=boundary,flags=flags))
+                                physical=physical,boundary=boundary,flags=flags,
+                                **({"fixed_manual_contacts":manual_hits,"other_contacts":other_hits,
+                                    "classification_errors":classification_errors} if manual_contact_mode=="record" else {})))
         if out["status"]!="FEASIBLE":
             break
         snap=out["snapshot"];steps=out["steps"];rem=out["remainders"]
 
-def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None):
+def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit=4096,solver="legacy",audit="fraction",kernel="original",diagnostics=False,fleet_policy=None,manual_contact_mode="strict"):
     trace=[];ref_trace=[];last=None
     count=dict(invariants=0,contacts=0,manual=0,physical=0,boundary=0,flags=0,replay=0)
+    if manual_contact_mode=="record":
+        count.update(fixed_manual_contacts=0,other_contacts=0,classification_errors=0)
     completed=0;max_nodes=0;pair_checks=0
-    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy),
-                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy)):
+    for a,b in zip_longest(stream(row,width,policy,False,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy,manual_contact_mode),
+                            stream(row,width,policy,True,initial_offsets,node_limit,solver,audit,kernel,diagnostics,fleet_policy,manual_contact_mode)):
         count["replay"]+=int(a!=b)
         if b is not None:ref_trace.append(reg.digest(b))
         if a is None:continue
@@ -142,7 +162,13 @@ def evaluate(row,width=5000,policy=center_policy,initial_offsets=None,node_limit
         max_nodes=max(max_nodes,a["nodes"])
         pair_checks+=a.get("pair_checks",0)
         for k,v in a["metrics"].items():count[k]+=v
-    return dict(status="COMPLETE" if completed==row["scenario"]["ticks"] else last["status"],
+    status="COMPLETE" if completed==row["scenario"]["ticks"] else last["status"]
+    if manual_contact_mode=="record" and status=="COMPLETE":
+        if count["other_contacts"] or count["classification_errors"]:
+            status="COMPLETE_WITH_UNRESOLVED_CONTACTS"
+        elif count["fixed_manual_contacts"]:
+            status="COMPLETE_WITH_FIXED_MANUAL_CONTACTS"
+    return dict(status=status,
                 ticks=completed,metrics=count,max_nodes=max_nodes,last=last,
                 trace_sha256=reg.digest(trace),reference_sha256=reg.digest(ref_trace),
                 promotion="NOT_AUTHORIZED",
