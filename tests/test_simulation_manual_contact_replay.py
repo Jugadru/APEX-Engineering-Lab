@@ -56,6 +56,9 @@ class ManualContactReplayTests(unittest.TestCase):
 
     def test_complete_recorded_episode(self):
         row=fixture(4,"dry",ticks=5,manual=(1,2))
+        # Competition metadata requires an automatic focal car; the manual
+        # contact pair and all motion/acceptance assertions remain unchanged.
+        row["config"]["focal_car_id"]=3
         for c,x,v in zip(row["scenario"]["cars"],(100000,105301,400000,700000),(25000,20000,20000,20000)):
             c["progress_mm"]=x;c["speed_mmps"]=v
         a=replay.evaluate(row)
