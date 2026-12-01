@@ -75,6 +75,8 @@ jobs:
       - run: python -m engineering_lab simulation-robustness-check --config research/simulation-monte-carlo-dry.json --registry "$RUNNER_TEMP/apex-rob-dry" --id EXP-ROB-DRY
       - run: python -m engineering_lab simulation-robustness --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --config research/simulation-monte-carlo-wet.json --registry "$RUNNER_TEMP/apex-rob-wet" --id EXP-ROB-WET
       - run: python -m engineering_lab simulation-robustness-check --config research/simulation-monte-carlo-wet.json --registry "$RUNNER_TEMP/apex-rob-wet" --id EXP-ROB-WET
+      - name: Collect strict recovery release evidence (not promotion)
+        run: python -m engineering_lab.simulation_recovery_gate --dry-registry "$RUNNER_TEMP/apex-rob-dry" --wet-registry "$RUNNER_TEMP/apex-rob-wet" --output "$RUNNER_TEMP/apex-recovery-release.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -96,4 +98,5 @@ jobs:
             ${{ runner.temp }}/apex-mc-wet/
             ${{ runner.temp }}/apex-rob-dry/
             ${{ runner.temp }}/apex-rob-wet/
+            ${{ runner.temp }}/apex-recovery-release.json
           retention-days: 14
