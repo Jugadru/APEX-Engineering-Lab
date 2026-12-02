@@ -144,6 +144,12 @@ class Controller:
         """Keep original planner callable for cached/uncached differential tests."""
         return plan(snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold)
 
+    def abort_request(self,snapshot,steps,desired,manual,ident,weather,reservations):
+        """Original bounded lateral braking on invalidated active plan."""
+        dy=steps[ident]
+        stop=dy-min(lat.ACCEL,abs(dy))*(1 if dy>=0 else -1)
+        return (desired[ident][0],stop)
+
     def recovery_pending(self,old):
         return old is not None and old.phase=="RECOVERY" and old.age<RECOVERY_TICKS
 
@@ -199,8 +205,7 @@ class Controller:
                         chosen=(old.target,hold,path,old.age+1)
                     else:
                         # Abort on new threats; decelerate lateral motion.
-                        stop=dy-min(lat.ACCEL,abs(dy))*(1 if dy>=0 else -1)
-                        out[i]=(desired[i][0],stop)
+                        out[i]=self.abort_request(snapshot,steps,desired,manual,i,weather,reservations)
                         new=Intent("RECOVERY",desired[i][0],1)
                 elif active:
                     new=Intent("RECOVERY",desired[i][0],1)
