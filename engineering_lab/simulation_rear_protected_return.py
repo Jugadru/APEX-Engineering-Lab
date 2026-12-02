@@ -112,11 +112,17 @@ class Controller(baseline.Controller):
                 return desired[ident][0],ep.target_step(c.lateral_mm,steps[ident],target)
         return super().abort_request(snapshot,steps,desired,manual,ident,weather,reservations)
 
+    def early_eligible(self,snapshot,steps,desired,manual,ident,weather,reservations,old):
+        """Default unchanged; offline interventions may disable new early plans."""
+        return True
+
     def fresh_plan(self,snapshot,steps,desired,manual,ident,weather,reservations,old):
         # Prefer an existing ordinary plan to keep validated behavior.
         original=super().fresh_plan(snapshot,steps,desired,manual,ident,weather,reservations,old)
         if original is not None:
             return original
+        if not self.early_eligible(snapshot,steps,desired,manual,ident,weather,reservations,old):
+            return None
         c=snapshot.car(ident);dy=steps[ident]
         if ident in manual or not (c.lateral_mm or dy):
             return None
