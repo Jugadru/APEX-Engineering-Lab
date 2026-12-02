@@ -51,7 +51,7 @@ def trajectory(car,step,target,weather,hold,width,*,target_step=ep.target_step,e
             return tuple(points)
     return None
 
-def clear_projection(snapshot,steps,desired,manual,ident,path,reservations,*,span_cache=None):
+def clear_projection(snapshot,steps,desired,manual,ident,path,reservations,*,span_cache=None,witness=None):
     """Conservative swept bounds for observed peers plus accepted plans.
 
     Accepted reservations supplement (do not replace) the observed-motion
@@ -93,11 +93,15 @@ def clear_projection(snapshot,steps,desired,manual,ident,path,reservations,*,spa
             yl,yh,l0,l1,h0,h1=span
             l=min(l0-a[0],l1-b[0]);h=max(h0-a[0],h1-b[0])
             if yl-max(a[1],b[1])<=LAT and yh-min(a[1],b[1])>=-LAT and guard.overlap_periodic(l,h,period,LONG):
+                if witness is not None:
+                    witness.append((j,t,"OBSERVED"))
                 return False
             if res is not None:
                 p0,y0=reserved(t);p1,y1=reserved(t+1)
                 l,h=sorted((x+p0-a[0],x+p1-b[0]))
                 if min(y0,y1)-max(a[1],b[1])<=LAT and max(y0,y1)-min(a[1],b[1])>=-LAT and guard.overlap_periodic(l,h,period,LONG):
+                    if witness is not None:
+                        witness.append((j,t,"RESERVATION"))
                     return False
     return True
 
@@ -132,6 +136,14 @@ class Controller:
         """Original request policy; challengers may supply cooperative proposals."""
         return narrow.requests(snapshot,steps,weather,flag,proposals,manual)
 
+    def observe_return(self,snapshot,steps,desired,manual,ident,weather,flag,reservations,old):
+        """Optional observational hook. Default has no effect."""
+        pass
+
+    def plan_return(self,snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold):
+        """Keep original planner callable for cached/uncached differential tests."""
+        return plan(snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold)
+
     def __call__(self,snapshot,steps,weather,flag,proposals,manual):
         # A fresh factory instance is mandatory for each replay stream.
         if snapshot.tick!=self.last_tick+1:
@@ -144,6 +156,7 @@ class Controller:
             if i in manual:
                 continue
             y=car.lateral_mm;dy=steps[i];old=self.intents.get(i)
+            self.observe_return(snapshot,steps,desired,manual,i,weather,flag,reservations,old)
             if flag!="green" or snapshot.half_width_mm-1200<=LAT:
                 # Preserve established flag/narrow behavior; no plan may
                 # override a new race-control constraint.
@@ -158,7 +171,7 @@ class Controller:
                 if active and old.age<MAX_PLAN_AGE:
                     # Retain absolute target even when baseline changes.
                     # A fresh full projection is needed on every tick.
-                    found=plan(snapshot,steps,desired,manual,i,weather,old.target,
+                    found=self.plan_return(snapshot,steps,desired,manual,i,weather,old.target,
                                reservations,settled and old.phase=="CREATE_GAP")
                     if found is not None:
                         hold,path=found
@@ -179,7 +192,7 @@ class Controller:
                                                      min(pred.CAPS["green"],car.speed_mm_s+SPEED_DELTA))))
                         candidates=[]
                         for target in targets:
-                            found=plan(snapshot,steps,desired,manual,i,weather,target,reservations,True)
+                            found=self.plan_return(snapshot,steps,desired,manual,i,weather,target,reservations,True)
                             if found is not None:
                                 hold,path=found
                                 candidates.append((target,hold,path,1))
