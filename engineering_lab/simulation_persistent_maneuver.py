@@ -7,6 +7,7 @@ weather/flag and current proposals only. Actual joint solver remains hard
 authority. Predicted motion is not a proof for unknown future inputs.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 from . import simulation_narrow_corridor as narrow, simulation_return_guard as guard
 from . import simulation_multiagent_episode as ep, simulation_coupled as coupled
 from . import simulation_lateral as lat, simulation_predictive as pred
@@ -27,7 +28,7 @@ class Intent:
     age: int=0
     hold: int=0
 
-def trajectory(car,step,target,weather,hold,width):
+def trajectory(car,step,target,weather,hold,width,*,target_step=ep.target_step,envelope=coupled.envelope):
     """Roll out physical ellipse, return path and post-return reserve."""
     x=0;y=car.lateral_mm;v=car.speed_mm_s;dy=step
     points=[(x,y,v,dy)]
@@ -37,8 +38,8 @@ def trajectory(car,step,target,weather,hold,width):
             if dy:
                 return None
         else:
-            ndy=ep.target_step(y,dy,0)
-        lo,hi=coupled.envelope(v,dy,ndy,weather)
+            ndy=target_step(y,dy,0)
+        lo,hi=envelope(v,dy,ndy,weather)
         v=max(lo,min(hi,target))
         x+=v*50;y+=ndy;dy=ndy
         if abs(y)>width:
@@ -50,7 +51,7 @@ def trajectory(car,step,target,weather,hold,width):
             return tuple(points)
     return None
 
-def clear_projection(snapshot,steps,desired,manual,ident,path,reservations):
+def clear_projection(snapshot,steps,desired,manual,ident,path,reservations,*,span_cache=None):
     """Conservative swept bounds for observed peers plus accepted plans.
 
     Accepted reservations supplement (do not replace) the observed-motion
@@ -76,10 +77,18 @@ def clear_projection(snapshot,steps,desired,manual,ident,path,reservations):
             px,py,pv,_=res[-1]
             return px+(t-len(res)+1)*pv*50,py
         for t,(a,b) in enumerate(zip(path,path[1:])):
-            yl=min(peer.lateral_mm,clamp(peer.lateral_mm+dy*t),clamp(peer.lateral_mm+dy*(t+1)))
-            yh=max(peer.lateral_mm,clamp(peer.lateral_mm+dy*t),clamp(peer.lateral_mm+dy*(t+1)))
-            l=min(x+lo*t*50-a[0],x+lo*(t+1)*50-b[0])
-            h=max(x+hi*t*50-a[0],x+hi*(t+1)*50-b[0])
+            # Inputs are invariant within one plan() invocation. Do not
+            # share this cache across snapshots or reservation sets.
+            key=(j,t)
+            span=None if span_cache is None else span_cache.get(key)
+            if span is None:
+                p1=clamp(peer.lateral_mm+dy*t);p2=clamp(peer.lateral_mm+dy*(t+1))
+                yl=min(peer.lateral_mm,p1,p2);yh=max(peer.lateral_mm,p1,p2)
+                span=(yl,yh,x+lo*t*50,x+lo*(t+1)*50,x+hi*t*50,x+hi*(t+1)*50)
+                if span_cache is not None:
+                    span_cache[key]=span
+            yl,yh,l0,l1,h0,h1=span
+            l=min(l0-a[0],l1-b[0]);h=max(h0-a[0],h1-b[0])
             if yl-max(a[1],b[1])<=LAT and yh-min(a[1],b[1])>=-LAT and guard.overlap_periodic(l,h,period,LONG):
                 return False
             if res is not None:
@@ -89,11 +98,17 @@ def clear_projection(snapshot,steps,desired,manual,ident,path,reservations):
                     return False
     return True
 
-def plan(snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold):
+def plan(snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold,*,prepared=True):
     car=snapshot.car(ident)
+    # Pure caches bounded by a single planning call; no persistent cache
+    # across ticks, weather, cars or independent replay streams.
+    target_step=lru_cache(maxsize=2048)(ep.target_step) if prepared else ep.target_step
+    envelope=lru_cache(maxsize=4096)(coupled.envelope) if prepared else coupled.envelope
+    spans={} if prepared else None
     for hold in range(0,HOLD_TICKS+1,HOLD_SAMPLE) if allow_hold else (0,):
-        path=trajectory(car,steps[ident],target,weather,hold,snapshot.half_width_mm-1200)
-        if path is not None and clear_projection(snapshot,steps,desired,manual,ident,path,reservations):
+        path=trajectory(car,steps[ident],target,weather,hold,snapshot.half_width_mm-1200,
+                        target_step=target_step,envelope=envelope)
+        if path is not None and clear_projection(snapshot,steps,desired,manual,ident,path,reservations,span_cache=spans):
             return hold,path
     return None
 
