@@ -65,12 +65,15 @@ def clear_projection(snapshot,steps,desired,manual,ident,path,reservations,*,spa
             continue
         x=(peer.progress_mm-own.progress_mm)*1000
         lo=min(peer.speed_mm_s,desired[j][0]);hi=max(peer.speed_mm_s,desired[j][0])
-        if not guard.overlap_periodic(min(x,x+(lo-120000)*end),max(x,x+hi*end),period,LONG):
+        res=reservations.get(j)
+        # Observed-speed bounds cannot exclude a reserved accelerated path.
+        # Skip only unreserved peers using this broad phase. For reserved
+        # peers, inspect both observed and reserved swept segments in full.
+        if res is None and not guard.overlap_periodic(min(x,x+(lo-120000)*end),max(x,x+hi*end),period,LONG):
             continue
         dy=0 if j in manual else steps[j]
         def clamp(y):
             return max(-width,min(width,y))
-        res=reservations.get(j)
         def reserved(t):
             if t<len(res):
                 return res[t][0],res[t][1]
