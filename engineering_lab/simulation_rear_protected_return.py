@@ -35,7 +35,7 @@ def escape_ticks(width):
             return t
     return None
 
-def rear_veto(snapshot,desired,manual,ident,path):
+def rear_veto(snapshot,desired,manual,ident,path,*,manual_dv=MANUAL_DV,ego_cap=CONTINGENCY_SPEED):
     """Return the first rear contingency conflict (or None).
 
     All rear manual rivals are inspected, including periodic wrap.
@@ -46,6 +46,10 @@ def rear_veto(snapshot,desired,manual,ident,path):
     This is deliberately conservative; the ordinary policy is retained
     when new early eligibility is vetoed.
     """
+    if type(manual_dv) is not int or not 0<=manual_dv<=MANUAL_DV:
+        raise ValueError("manual acceleration forecast")
+    if ego_cap not in (None,CONTINGENCY_SPEED):
+        raise ValueError("ego progress forecast")
     own=snapshot.car(ident)
     extra=escape_ticks(snapshot.half_width_mm-1200)
     if extra is None:
@@ -54,7 +58,7 @@ def rear_veto(snapshot,desired,manual,ident,path):
     ego=[0]
     for t in range(1,horizon+1):
         v=path[min(t,len(path)-1)][2]
-        ego.append(ego[-1]+min(v,CONTINGENCY_SPEED)*50)
+        ego.append(ego[-1]+(v if ego_cap is None else min(v,ego_cap))*50)
     for peer in snapshot.cars:
         j=peer.id
         if j==ident or j not in manual:
@@ -65,7 +69,7 @@ def rear_veto(snapshot,desired,manual,ident,path):
         x=gap*1000
         v=max(peer.speed_mm_s,desired[j][0])
         for t in range(1,horizon+1):
-            v=min(pred.CAPS["green"],v+MANUAL_DV)
+            v=min(pred.CAPS["green"],v+manual_dv)
             x+=v*50
             if x-ego[t]>=-pm.LONG:
                 return dict(reason="REAR_CONTINGENCY",peer=j,segment=t-1,
@@ -85,10 +89,14 @@ class Controller(baseline.Controller):
                 or old.phase not in ("RETURN","CREATE_GAP") or old.age>=pm.MAX_PLAN_AGE):
             self.early_active.discard(ident)
 
+    def contingency_veto(self,snapshot,desired,manual,ident,path):
+        """Default forecast unchanged; offline sensitivity subclasses may vary it."""
+        return rear_veto(snapshot,desired,manual,ident,path)
+
     def plan_return(self,snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold):
         result=super().plan_return(snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold)
         if result is not None and ident in self.early_active:
-            veto=rear_veto(snapshot,desired,manual,ident,result[1])
+            veto=self.contingency_veto(snapshot,desired,manual,ident,result[1])
             if veto is not None:
                 self.vetoes[ident]=veto
                 return None
@@ -120,7 +128,7 @@ class Controller(baseline.Controller):
             if result is None:
                 continue
             hold,path=result
-            veto=rear_veto(snapshot,desired,manual,ident,path)
+            veto=self.contingency_veto(snapshot,desired,manual,ident,path)
             if veto is not None:
                 self.vetoes[ident]=veto
                 continue
