@@ -82,6 +82,8 @@ def stream(row,width=5000,policy=center_policy,reference=False,initial_offsets=N
             proposed=max(0,min(120000,car.speed_mm_s+dv))
             desired[i]=(proposed,0) if i in manual or fleet_policy is not None else policy(snap,dict(steps),weather,flag,i,proposed)
         if fleet_policy is not None:
+            if hasattr(fleet_policy,"observe_remainders"):
+                fleet_policy.observe_remainders(snap.tick,dict(rem))
             requests=fleet_policy(snap,dict(steps),weather,flag,dict(desired),frozenset(manual))
             reg.require(set(requests)==ids and all(requests[i]==desired[i] for i in manual),"fleet policy manual authority")
             desired=requests
