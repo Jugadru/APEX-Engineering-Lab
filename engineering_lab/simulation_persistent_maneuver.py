@@ -144,6 +144,27 @@ class Controller:
         """Keep original planner callable for cached/uncached differential tests."""
         return plan(snapshot,steps,desired,manual,ident,weather,target,reservations,allow_hold)
 
+    def recovery_pending(self,old):
+        return old is not None and old.phase=="RECOVERY" and old.age<RECOVERY_TICKS
+
+    def fresh_plan(self,snapshot,steps,desired,manual,ident,weather,reservations,old):
+        """Original fresh-plan eligibility and search, unchanged by default."""
+        car=snapshot.car(ident)
+        if steps[ident]!=0 or abs(car.lateral_mm)<=LAT:
+            return None
+        blocked=guard.blocked_peers(snapshot,steps,desired,manual,ident,desired[ident][0])
+        if not (blocked or desired[ident][1]==0):
+            return None
+        targets=tuple(dict.fromkeys((desired[ident][0],max(0,car.speed_mm_s-SPEED_DELTA),
+                                     min(pred.CAPS["green"],car.speed_mm_s+SPEED_DELTA))))
+        candidates=[]
+        for target in targets:
+            found=self.plan_return(snapshot,steps,desired,manual,ident,weather,target,reservations,True)
+            if found is not None:
+                hold,path=found
+                candidates.append((target,hold,path,1))
+        return min(candidates,key=lambda c:(c[1],abs(c[0]-desired[ident][0]),c[0])) if candidates else None
+
     def __call__(self,snapshot,steps,weather,flag,proposals,manual):
         # A fresh factory instance is mandatory for each replay stream.
         if snapshot.tick!=self.last_tick+1:
@@ -183,21 +204,10 @@ class Controller:
                         new=Intent("RECOVERY",desired[i][0],1)
                 elif active:
                     new=Intent("RECOVERY",desired[i][0],1)
-                elif old is not None and old.phase=="RECOVERY" and old.age<RECOVERY_TICKS:
+                elif self.recovery_pending(old):
                     new=Intent("RECOVERY",desired[i][0],old.age+1)
-                elif settled:
-                    blocked=guard.blocked_peers(snapshot,steps,desired,manual,i,desired[i][0])
-                    if blocked or desired[i][1]==0:
-                        targets=tuple(dict.fromkeys((desired[i][0],max(0,car.speed_mm_s-SPEED_DELTA),
-                                                     min(pred.CAPS["green"],car.speed_mm_s+SPEED_DELTA))))
-                        candidates=[]
-                        for target in targets:
-                            found=self.plan_return(snapshot,steps,desired,manual,i,weather,target,reservations,True)
-                            if found is not None:
-                                hold,path=found
-                                candidates.append((target,hold,path,1))
-                        if candidates:
-                            chosen=min(candidates,key=lambda c:(c[1],abs(c[0]-desired[i][0]),c[0]))
+                else:
+                    chosen=self.fresh_plan(snapshot,steps,desired,manual,i,weather,reservations,old)
                 if chosen is not None:
                     target,hold,path,age=chosen
                     # First action of the chosen trajectory, already within
