@@ -128,12 +128,16 @@ class Controller:
         """Original deterministic priority, preserved by default."""
         return snapshot.cars
 
+    def baseline_requests(self,snapshot,steps,weather,flag,proposals,manual):
+        """Original request policy; challengers may supply cooperative proposals."""
+        return narrow.requests(snapshot,steps,weather,flag,proposals,manual)
+
     def __call__(self,snapshot,steps,weather,flag,proposals,manual):
         # A fresh factory instance is mandatory for each replay stream.
         if snapshot.tick!=self.last_tick+1:
             raise ValueError("nonsequential maneuver policy")
         self.last_tick=snapshot.tick
-        desired=narrow.requests(snapshot,steps,weather,flag,proposals,manual)
+        desired=self.baseline_requests(snapshot,steps,weather,flag,proposals,manual)
         out=dict(desired);reservations={};self._evidence=[]
         for car in self.ordered_cars(snapshot,steps,flag,manual):
             i=car.id
