@@ -6,6 +6,7 @@ from engineering_lab import racecraft_core as core
 from engineering_lab import simulation_persistent_maneuver as pm
 from engineering_lab import simulation_cooperative_gap as old
 from engineering_lab import simulation_early_return as early
+from engineering_lab import simulation_early_return_failure as diagnosis
 from engineering_lab import simulation_adverse_suite as suite
 from engineering_lab import simulation_monte_carlo as mc, simulation_builder as builder
 from engineering_lab import registry as reg
@@ -78,16 +79,7 @@ class EarlyReturnTests(unittest.TestCase):
                 old_mm=sum(abs(x[1]) for x in oh),new_mm=sum(abs(x[1]) for x in nh)))
         self.assertEqual(len(report),20)
         print("EARLY_RETURN_COMPARISON "+json.dumps(report,sort_keys=True),flush=True)
-        old_total=sum(a["old_mm"] for a in report)
-        new_total=sum(a["new_mm"] for a in report)
-        worse=[a["name"] for a in report if a["new_mm"]>a["old_mm"]
-               or len(a["new_held"])>len(a["old_held"])]
-        print("EARLY_RETURN_GATE "+json.dumps(dict(old_mm=old_total,new_mm=new_total,
-            old_held=sum(len(a["old_held"]) for a in report),
-            new_held=sum(len(a["new_held"]) for a in report),regressed=worse,
-            improvement="PASS" if new_total<old_total and not worse else "FAIL",
-            full_return="PASS" if not any(a["new_held"] for a in report) else "FAIL",
-            promotion="NOT_AUTHORIZED"),sort_keys=True),flush=True)
+        print("EARLY_RETURN_GATE "+json.dumps(diagnosis.comparative_gate(report),sort_keys=True),flush=True)
         for a in report:
             self.assertTrue(a["unchanged"] and a["replay_equal"],a)
             self.assertEqual(a["old_metrics"],a["new_metrics"],a)
