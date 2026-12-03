@@ -41,6 +41,9 @@ def compare(name,row,width,offsets,mode,planner=joint):
         contingency_repairs=sum(d.get("contingency",{}).get("repairs",0) for d in decisions),
         contingency_repaired=sum(d.get("contingency",{}).get("repair_accepted",0) for d in decisions),
         recourse_adopted=sum(d.get("recourse_adopted",False) for d in decisions),
+        delayed_attempts=sum("delayed_screen" in d for d in decisions),
+        delayed_accepted=sum(d.get("delayed_accepted",False) for d in decisions),
+        delayed_branches=sum(len(d.get("delayed_screen",{}).get("records",())) for d in decisions),
         generated=sum(d["generated"] for d in decisions),
         prefilter=sum(d["prefilter"] for d in decisions),
         pair_checks=sum(d["pair_checks"] for d in decisions),
@@ -62,7 +65,7 @@ def collect(research,planner=joint):
         and r["replay_equal"] and r["unchanged"] for r in adverse) else "FAIL"
     summary=dict(original=a,prior_adverse=b,
         **{key:sum(r[key] for r in original+adverse) for key in
-           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","forecast_limited","forecast_too_near","early_settle_attempts","early_settle_accepted","contingency_attempts","contingency_accepted","contingency_branches","contingency_repairs","contingency_repaired","recourse_adopted","generated","prefilter","pair_checks")},
+           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","forecast_limited","forecast_too_near","early_settle_attempts","early_settle_accepted","contingency_attempts","contingency_accepted","contingency_branches","contingency_repairs","contingency_repaired","recourse_adopted","delayed_attempts","delayed_accepted","delayed_branches","generated","prefilter","pair_checks")},
         promotion="NOT_AUTHORIZED")
     print("STAGE_B1_GATE "+json.dumps(summary,sort_keys=True),flush=True)
     return dict(schema=1,model=planner.MODEL,original=original,prior_adverse=adverse,
@@ -72,7 +75,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--research",type=Path,default=Path("research"))
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--variant",choices=("reference-b11","prefix","neutralization","early-settle","recourse"),default="reference-b11")
+    p.add_argument("--variant",choices=("reference-b11","prefix","neutralization","early-settle","recourse","delayed"),default="reference-b11")
     a=p.parse_args()
     planner=joint
     if a.variant=="prefix":
@@ -83,6 +86,8 @@ def main():
         from . import simulation_nominal_joint_early_settle as planner
     elif a.variant=="recourse":
         from . import simulation_nominal_joint_recourse as planner
+    elif a.variant=="delayed":
+        from . import simulation_nominal_joint_delayed as planner
     reg.publish_once(a.output,collect(a.research,planner))
     return 0
 

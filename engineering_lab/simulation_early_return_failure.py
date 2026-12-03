@@ -101,8 +101,8 @@ def requests_at(row,frame,weather):
 def diagnose(row,width,offsets,ids,mode):
     digest=reg.digest(row)
     baseline=list(old.stream(row,width,offsets,manual_contact_mode=mode))
-    candidate=list(early.stream(row,width,offsets,manual_contact_mode=mode))
-    reference=list(early.stream(row,width,offsets,reference=True,manual_contact_mode=mode))
+    candidate=list(early.rejected_stream(row,width,offsets,manual_contact_mode=mode))
+    reference=list(early.rejected_stream(row,width,offsets,reference=True,manual_contact_mode=mode))
     reg.require(candidate==reference and reg.digest(row)==digest,"replay or scenario mismatch")
     s=base.normalize(row["scenario"]);cfg=comp.normalize(row["config"],s)
     calendar=list(events.reference_timeline(s,cfg["calendar"]))
