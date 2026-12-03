@@ -57,3 +57,28 @@ class JointTrajectoryOracleTests(unittest.TestCase):
                 paths.append(path)
             self.assertEqual([x[1] for x in paths[0]],[-x[1] for x in paths[1]])
             self.assertEqual([x[0] for x in paths[0]],[x[0] for x in paths[1]])
+
+    def test_two_automatic_joint_assignment_independent_enumeration(self):
+        from itertools import product
+        for weather in ("dry","wet"):
+            c=suite.case("oracle-two-auto",weather,4,5000,
+                {1:(100000,20000),2:(105301,20000),
+                 3:(900000,20000),4:(1500000,20000)},manual=(3,4))
+            p=o.problem(c["row"],c["width"],c["offsets"])
+            p["ticks"]=2
+            p["calendar"]=p["calendar"][:2]
+            library={i:tuple(o.auto_path(p,i,0,0,d,(20000,20000))
+                         for d in (1000,-1000)) for i in (1,2)}
+            library.update({i:(o.manual_path(p,i),) for i in (3,4)})
+            self.assertTrue(all(o.validate_path(p,i,path)
+                                for i,paths in library.items() for path in paths))
+            self.assertIsNotNone(o.pair_conflict(p,1,library[1][0],2,library[2][1],reference=True))
+            expected=[dict(zip(p["ids"],paths)) for paths in
+                      product(*(library[i] for i in p["ids"]))]
+            valid=[paths for paths in expected if o.verify(p,paths)]
+            self.assertGreater(len(valid),0)
+            self.assertLess(len(valid),len(expected))
+            for method in ("backtrack","product"):
+                result=o.select(p,library,method=method)
+                self.assertEqual(result["status"],"WITNESS")
+                self.assertIn(result["paths"],valid)
