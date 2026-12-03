@@ -1,0 +1,40 @@
+name: B1.6 Contingency Research
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  branch-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bind exact revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Branch contracts
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_contingency_branch_audit -v
+      - name: Counterfactual evidence (not acceptance)
+        run: |
+          mkdir -p "$RUNNER_TEMP/b16"
+          git rev-parse HEAD > "$RUNNER_TEMP/b16/revision.txt"
+          python -m engineering_lab.simulation_contingency_branch_audit --output "$RUNNER_TEMP/b16/report.json"
+          (cd "$RUNNER_TEMP/b16" && sha256sum revision.txt report.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b16-contingency-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/b16/
+          if-no-files-found: error
