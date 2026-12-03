@@ -29,11 +29,13 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Causal planner tests
         run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_planner -v
+      - name: Forecast prefix tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_prefix -v
       - name: Original and prior adverse comparisons (not a release gate)
         run: |
           mkdir -p "$RUNNER_TEMP/stage-b1"
           git rev-parse HEAD > "$RUNNER_TEMP/stage-b1/revision.txt"
-          python -m engineering_lab.simulation_nominal_joint_audit --output "$RUNNER_TEMP/stage-b1/report.json"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant prefix --output "$RUNNER_TEMP/stage-b1/report.json"
           (cd "$RUNNER_TEMP/stage-b1" && sha256sum revision.txt report.json > SHA256SUMS)
       - name: Suffix diagnostic tests
         run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_suffix_diagnostic -v

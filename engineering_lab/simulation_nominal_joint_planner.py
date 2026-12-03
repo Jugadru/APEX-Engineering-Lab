@@ -125,11 +125,14 @@ def verify(p,paths,proposals):
     return all(compatible(p,i,paths[i],j,paths[j],True)
                for i,j in combinations(p["ids"],2))
 
-def build_plan(p,proposals,refpaths):
+def terminal_settled(path,reserve=0):
+    return len(path)>reserve and all(a[1]==a[3]==0 for a in path[-(reserve+1):])
+
+def build_plan(p,proposals,refpaths,terminal_reserve=0):
     fixed=manual_paths(p,proposals)
     autos=tuple(i for i in p["ids"] if i not in p["manual"])
     domains={};generated=0;prefilter=0
-    if refpaths is not None and all(path_cost(refpaths[i])[:2]==(0,0) for i in autos):
+    if refpaths is not None and all((terminal_settled(refpaths[i],terminal_reserve) if terminal_reserve else path_cost(refpaths[i])[:2]==(0,0)) for i in autos):
         return None,dict(reason="REFERENCE_TERMINAL_CLEAR",generated=0,prefilter=0,pair_checks=0)
     for i in autos:
         values={max(0,min(120000,p["initial"][i][2]+d)) for d in DELTAS}
@@ -140,7 +143,7 @@ def build_plan(p,proposals,refpaths):
             for target in sorted(values):
                 generated+=1
                 path=auto_path(p,i,schedule,target)
-                if path is None or path in seen:
+                if path is None or path in seen or not terminal_settled(path,terminal_reserve):
                     continue
                 seen.add(path)
                 # Never improve total lateral exposure by making another
@@ -202,10 +205,36 @@ class Controller:
     def observe_remainders(self,tick,remainders):
         self.rem_tick=tick;self.rem=dict(remainders)
 
+    def plan_length(self):
+        return 0 if self.paths is None else len(next(iter(self.paths.values())))-1
+
+    def forecast_problem(self,snapshot,steps,remainders,weather,flag,manual,proposals):
+        return problem(snapshot,steps,remainders,weather,flag,manual),{}
+
+    def choose_paths(self,p,proposals,refpaths):
+        return build_plan(p,proposals,refpaths)
+
+    def reference_acceptable(self,p,paths,proposals):
+        return verify(p,paths,proposals)
+
+    def attempt_plan(self,snapshot,steps,weather,flag,proposals,manual,ordinary,renewing,invalidated):
+        p,extra=self.forecast_problem(snapshot,steps,self.rem,weather,flag,manual,proposals)
+        if p is None:
+            return None,dict(generated=0,prefilter=0,pair_checks=0,
+                reference_forecast_ticks=0,renewal=renewing,**extra)
+        refpaths,ticks=nominal_reference(p,snapshot,steps,self.rem,proposals,
+                                        self.ordinary,ordinary,manual)
+        paths,detail=self.choose_paths(p,proposals,refpaths)
+        detail.update(extra,reference_forecast_ticks=ticks,renewal=renewing)
+        if paths is None and (renewing or invalidated) and refpaths is not None and self.reference_acceptable(p,refpaths,proposals):
+            paths=refpaths
+            detail["reason"]="VERIFIED_REFERENCE_CONTINUATION"
+        return paths,detail
+
     def suffix_valid(self,snapshot,steps,weather,flag,proposals,manual):
         if self.paths is None or self.environment!=(weather,flag,frozenset(manual)):
             return False
-        if self.index>=HORIZON:
+        if self.index>=self.plan_length():
             return False
         current=observed(snapshot,steps,self.rem)
         return set(current)==set(self.paths) and all(
@@ -232,23 +261,15 @@ class Controller:
                   snapshot.half_width_mm-1200>geometry.col.LAT)
         trigger=any((c.lateral_mm or steps[c.id] or ordinary[c.id][1])
                     for c in snapshot.cars if c.id not in manual)
-        renewing=self.paths is not None and HORIZON-self.index<=RENEW_REMAINING
+        renewing=self.paths is not None and self.plan_length()-self.index<=RENEW_REMAINING
         # Renew while a certified nominal suffix is still available. An
         # unsuccessful renewal never discards that suffix. Expiry itself
         # is a trigger even when the cars are currently centred.
         if eligible and ((self.paths is None and (trigger or invalidated)) or renewing) and snapshot.tick>=self.next_retry:
             self.next_retry=snapshot.tick+RETRY_TICKS
-            p=problem(snapshot,steps,self.rem,weather,flag,manual)
-            refpaths,ticks=nominal_reference(p,snapshot,steps,self.rem,proposals,
-                                            self.ordinary,ordinary,manual)
-            paths,detail=build_plan(p,proposals,refpaths)
-            decision.update(detail,reference_forecast_ticks=ticks,renewal=renewing)
-            # A nominally safe and centred ordinary continuation is a
-            # valid alternative for rolling handoff. Independently verify
-            # it before storing it; no future actual information used.
-            if paths is None and (renewing or invalidated) and refpaths is not None and verify(p,refpaths,proposals):
-                paths=refpaths
-                decision["reason"]="VERIFIED_REFERENCE_CONTINUATION"
+            paths,detail=self.attempt_plan(snapshot,steps,weather,flag,proposals,
+                                           manual,ordinary,renewing,invalidated)
+            decision.update(detail)
             if paths is not None:
                 self.paths=paths;self.index=0
                 self.environment=(weather,flag,frozenset(manual))

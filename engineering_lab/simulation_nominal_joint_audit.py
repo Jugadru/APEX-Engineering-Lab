@@ -9,16 +9,16 @@ from . import simulation_cooperative_gap as baseline
 from . import simulation_rear_forecast_sensitivity as sweep
 from . import simulation_rear_forecast_holdout as holdout
 
-def compare(name,row,width,offsets,mode):
+def compare(name,row,width,offsets,mode,planner=joint):
     digest=reg.digest(row)
     start=perf_counter()
     a=baseline.evaluate(row,width,offsets,manual_contact_mode=mode)
     baseline_seconds=perf_counter()-start
     start=perf_counter()
-    b=joint.evaluate(row,width,offsets,mode)
+    b=planner.evaluate(row,width,offsets,mode)
     candidate_seconds=perf_counter()-start
     result=sweep.comparison(name,row,digest,a,b)
-    frames=list(joint.stream(row,width,offsets,mode))
+    frames=list(planner.stream(row,width,offsets,mode))
     reg.require(reg.digest([reg.digest(f) for f in frames])==b["trace_sha256"],"trace binding")
     decisions=[m["nominal_joint"] for f in frames for m in f["maneuver_requests"]
                if m.get("nominal_joint") is not None]
@@ -31,19 +31,21 @@ def compare(name,row,width,offsets,mode):
         renewals=sum(d.get("renewal",False) for d in decisions),
         renewed_plans=sum(d.get("renewal",False) and d["status"]=="NEW_PLAN" for d in decisions),
         retained_suffix=sum(d.get("renewal_failed_retained",False) for d in decisions),
+        forecast_limited=sum(d.get("forecast_limit") is not None for d in decisions),
+        forecast_too_near=sum(d["reason"]=="NOMINAL_MANUAL_CONFLICT_TOO_NEAR" for d in decisions),
         generated=sum(d["generated"] for d in decisions),
         prefilter=sum(d["prefilter"] for d in decisions),
         pair_checks=sum(d["pair_checks"] for d in decisions),
         baseline_seconds=round(baseline_seconds,6),candidate_seconds=round(candidate_seconds,6))
     return result
 
-def collect(research):
+def collect(research,planner=joint):
     original=[];adverse=[]
     for case in sweep.cases(research):
-        result=compare(*case);original.append(result)
+        result=compare(*case,planner=planner);original.append(result)
         print("STAGE_B1_CASE "+json.dumps(result,sort_keys=True),flush=True)
     for c in holdout.holdout_cases():
-        result=compare(c["name"],c["row"],c["width"],c["offsets"],"strict")
+        result=compare(c["name"],c["row"],c["width"],c["offsets"],"strict",planner=planner)
         adverse.append(result)
         print("STAGE_B1_CASE "+json.dumps(result,sort_keys=True),flush=True)
     reg.require(len(original)==20 and len(adverse)==12,"coverage")
@@ -52,18 +54,22 @@ def collect(research):
         and r["replay_equal"] and r["unchanged"] for r in adverse) else "FAIL"
     summary=dict(original=a,prior_adverse=b,
         **{key:sum(r[key] for r in original+adverse) for key in
-           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","generated","prefilter","pair_checks")},
+           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","forecast_limited","forecast_too_near","generated","prefilter","pair_checks")},
         promotion="NOT_AUTHORIZED")
     print("STAGE_B1_GATE "+json.dumps(summary,sort_keys=True),flush=True)
-    return dict(schema=1,model=joint.MODEL,original=original,prior_adverse=adverse,
+    return dict(schema=1,model=planner.MODEL,original=original,prior_adverse=adverse,
         summary=summary,release_status="BLOCKED",promotion="NOT_AUTHORIZED")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--research",type=Path,default=Path("research"))
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--variant",choices=("reference-b11","prefix"),default="reference-b11")
     a=p.parse_args()
-    reg.publish_once(a.output,collect(a.research))
+    planner=joint
+    if a.variant=="prefix":
+        from . import simulation_nominal_joint_prefix as planner
+    reg.publish_once(a.output,collect(a.research,planner))
     return 0
 
 if __name__=="__main__":
