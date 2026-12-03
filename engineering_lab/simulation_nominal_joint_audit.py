@@ -64,11 +64,13 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--research",type=Path,default=Path("research"))
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--variant",choices=("reference-b11","prefix"),default="reference-b11")
+    p.add_argument("--variant",choices=("reference-b11","prefix","neutralization"),default="reference-b11")
     a=p.parse_args()
     planner=joint
     if a.variant=="prefix":
         from . import simulation_nominal_joint_prefix as planner
+    elif a.variant=="neutralization":
+        from . import simulation_nominal_joint_neutralization as planner
     reg.publish_once(a.output,collect(a.research,planner))
     return 0
 

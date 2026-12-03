@@ -205,6 +205,10 @@ class Controller:
     def observe_remainders(self,tick,remainders):
         self.rem_tick=tick;self.rem=dict(remainders)
 
+    def eligible(self,snapshot,flag):
+        return (2<=len(snapshot.cars)<=4 and flag=="green" and
+                snapshot.half_width_mm-1200>geometry.col.LAT)
+
     def plan_length(self):
         return 0 if self.paths is None else len(next(iter(self.paths.values())))-1
 
@@ -257,8 +261,7 @@ class Controller:
             decision["reason"]="SUFFIX_INVALIDATED"
         # Preserve reference for large grids and narrow geometry. B1 only
         # investigates green wide-strip maneuvers; no claim for other states.
-        eligible=(2<=len(snapshot.cars)<=4 and flag=="green" and
-                  snapshot.half_width_mm-1200>geometry.col.LAT)
+        eligible=self.eligible(snapshot,flag)
         trigger=any((c.lateral_mm or steps[c.id] or ordinary[c.id][1])
                     for c in snapshot.cars if c.id not in manual)
         renewing=self.paths is not None and self.plan_length()-self.index<=RENEW_REMAINING
