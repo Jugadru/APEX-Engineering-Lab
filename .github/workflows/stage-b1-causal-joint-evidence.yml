@@ -40,3 +40,31 @@ jobs:
           name: stage-b1-python-${{ matrix.python }}
           path: ${{ runner.temp }}/stage-b1/
           if-no-files-found: error
+  behavioral-acceptance:
+    name: B1 behavioral acceptance (strict)
+    needs: causal-nominal-evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: stage-b1-python-*
+          path: evidence
+      - name: Validate both runtime reports
+        run: |
+          set +e
+          rc=0
+          for version in 3.10 3.13; do
+            dir="evidence/stage-b1-python-$version"
+            (cd "$dir" && sha256sum -c SHA256SUMS) || exit 1
+            test "$(cat "$dir/revision.txt")" = "$(git rev-parse HEAD)" || exit 1
+            python -m engineering_lab.simulation_nominal_joint_gate --report "$dir/report.json" || rc=1
+          done
+          exit "$rc"

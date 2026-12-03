@@ -53,3 +53,33 @@ class NominalJointTests(unittest.TestCase):
         ref=next(baseline.stream(c["row"],c["width"],c["offsets"]))
         for key in ("snapshot","steps","remainders","status","metrics"):
             self.assertEqual(a[key],ref[key])
+
+    def test_renewal_retains_valid_suffix_on_search_failure(self):
+        from unittest.mock import patch
+        s=fixture();steps={1:0,2:0};rem={1:17,2:999};manual=frozenset((2,))
+        q={1:(20150,0),2:(20000,0)}
+        p=b.problem(s,steps,rem,"dry","green",manual)
+        paths,_=b.build_plan(p,q,None)
+        self.assertIsNotNone(paths)
+        c=b.Controller();c.paths=paths;c.environment=("dry","green",manual)
+        c.index=b.HORIZON-b.RENEW_REMAINING
+        tick=c.index
+        current={i:path[tick] for i,path in paths.items()}
+        snap=core.Snapshot.from_rows(tick,s.length_mm,s.half_width_mm,
+            [core.row(i,*a[:3]) for i,a in current.items()])
+        steps={i:a[3] for i,a in current.items()}
+        rem={i:a[4] for i,a in current.items()}
+        q={1:(min(120000,current[1][2]+150),0),2:(current[2][2],0)}
+        c.last_tick=tick-1;c.observe_remainders(tick,rem)
+        from unittest.mock import Mock
+        c.ordinary=Mock(return_value=q)
+        c.ordinary.evidence.return_value=[dict(id=i) for i in q]
+        with patch.object(b,"nominal_reference",return_value=(None,0)), patch.object(
+                b,"build_plan",return_value=(None,dict(reason="LIBRARY_EXHAUSTED",
+                    generated=0,prefilter=0,pair_checks=0))):
+            chosen=c(snap,steps,"dry","green",q,manual)
+        self.assertEqual(chosen,{i:(path[tick+1][2],path[tick+1][3])
+                                for i,path in paths.items()})
+        self.assertIs(c.paths,paths)
+        self.assertEqual(c.index,tick+1)
+        self.assertTrue(c.evidence()[0]["nominal_joint"]["renewal_failed_retained"])

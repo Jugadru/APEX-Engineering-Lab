@@ -22,10 +22,11 @@ from . import simulation_joint_trajectory_oracle as geometry
 
 HORIZON=100
 RETRY_TICKS=10
+RENEW_REMAINING=40
 PAIR_BUDGET=12000
 DELTAS=(-8000,-4000,0,4000,8000)
 RELEASES=(10,20,30,40,50,60)
-MODEL="causal-nominal-joint-v1"
+MODEL="causal-nominal-joint-v1.1"
 
 def observed(snapshot,steps,remainders):
     return {c.id:(c.progress_mm,c.lateral_mm,c.speed_mm_s,steps[c.id],remainders[c.id])
@@ -231,25 +232,39 @@ class Controller:
                   snapshot.half_width_mm-1200>geometry.col.LAT)
         trigger=any((c.lateral_mm or steps[c.id] or ordinary[c.id][1])
                     for c in snapshot.cars if c.id not in manual)
-        if eligible and self.paths is None and trigger and snapshot.tick>=self.next_retry:
+        renewing=self.paths is not None and HORIZON-self.index<=RENEW_REMAINING
+        # Renew while a certified nominal suffix is still available. An
+        # unsuccessful renewal never discards that suffix. Expiry itself
+        # is a trigger even when the cars are currently centred.
+        if eligible and ((self.paths is None and (trigger or invalidated)) or renewing) and snapshot.tick>=self.next_retry:
             self.next_retry=snapshot.tick+RETRY_TICKS
             p=problem(snapshot,steps,self.rem,weather,flag,manual)
             refpaths,ticks=nominal_reference(p,snapshot,steps,self.rem,proposals,
                                             self.ordinary,ordinary,manual)
             paths,detail=build_plan(p,proposals,refpaths)
-            decision.update(detail,reference_forecast_ticks=ticks)
+            decision.update(detail,reference_forecast_ticks=ticks,renewal=renewing)
+            # A nominally safe and centred ordinary continuation is a
+            # valid alternative for rolling handoff. Independently verify
+            # it before storing it; no future actual information used.
+            if paths is None and (renewing or invalidated) and refpaths is not None and verify(p,refpaths,proposals):
+                paths=refpaths
+                decision["reason"]="VERIFIED_REFERENCE_CONTINUATION"
             if paths is not None:
                 self.paths=paths;self.index=0
                 self.environment=(weather,flag,frozenset(manual))
                 decision["status"]="NEW_PLAN"
                 decision["plan_sha256"]=reg.digest(paths)
+            elif renewing:
+                decision["renewal_failed_retained"]=True
         if eligible and self.paths is not None:
             reg.require(self.suffix_valid(snapshot,steps,weather,flag,proposals,manual),
                         "suffix mismatch before action")
             chosen={i:(path[self.index+1][2],path[self.index+1][3])
                     for i,path in self.paths.items()}
             if decision["status"]!="NEW_PLAN":
-                decision.update(status="SUFFIX",reason="OBSERVATION_MATCH")
+                decision["status"]="SUFFIX"
+                if not decision.get("renewal_failed_retained"):
+                    decision["reason"]="OBSERVATION_MATCH"
             decision["suffix_index"]=self.index
             self.index+=1
         decision["invalidated"]=invalidated

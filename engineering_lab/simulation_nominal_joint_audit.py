@@ -28,6 +28,9 @@ def compare(name,row,width,offsets,mode):
         new_plans=sum(d["status"]=="NEW_PLAN" for d in decisions),
         suffix_ticks=sum(d["status"]=="SUFFIX" for d in decisions),
         invalidations=sum(d["invalidated"] for d in decisions),
+        renewals=sum(d.get("renewal",False) for d in decisions),
+        renewed_plans=sum(d.get("renewal",False) and d["status"]=="NEW_PLAN" for d in decisions),
+        retained_suffix=sum(d.get("renewal_failed_retained",False) for d in decisions),
         generated=sum(d["generated"] for d in decisions),
         prefilter=sum(d["prefilter"] for d in decisions),
         pair_checks=sum(d["pair_checks"] for d in decisions),
@@ -49,7 +52,7 @@ def collect(research):
         and r["replay_equal"] and r["unchanged"] for r in adverse) else "FAIL"
     summary=dict(original=a,prior_adverse=b,
         **{key:sum(r[key] for r in original+adverse) for key in
-           ("new_plans","suffix_ticks","invalidations","generated","prefilter","pair_checks")},
+           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","generated","prefilter","pair_checks")},
         promotion="NOT_AUTHORIZED")
     print("STAGE_B1_GATE "+json.dumps(summary,sort_keys=True),flush=True)
     return dict(schema=1,model=joint.MODEL,original=original,prior_adverse=adverse,
