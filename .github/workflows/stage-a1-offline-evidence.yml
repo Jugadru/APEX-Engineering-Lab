@@ -45,6 +45,14 @@ jobs:
         run: |
           python -m engineering_lab.simulation_time_expanded_oracle --a1-report "$RUNNER_TEMP/stage-a1/report.json" --output "$RUNNER_TEMP/stage-a1/time-expanded.json"
           (cd "$RUNNER_TEMP/stage-a1" && sha256sum time-expanded.json >> SHA256SUMS)
+      - name: Factored unguided lattice tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_factored_lattice -v
+      - name: Factored unguided lattice evidence
+        run: |
+          python -m engineering_lab.simulation_factored_lattice --output "$RUNNER_TEMP/stage-a1/factored-lattice.json"
+          set -o pipefail
+          python -m engineering_lab.simulation_factored_lattice --verify "$RUNNER_TEMP/stage-a1/factored-lattice.json" | tee "$RUNNER_TEMP/stage-a1/factored-replay.txt"
+          (cd "$RUNNER_TEMP/stage-a1" && sha256sum factored-lattice.json factored-replay.txt >> SHA256SUMS)
       - name: Archive offline diagnostic evidence (not a release gate)
         uses: actions/upload-artifact@v4
         with:
