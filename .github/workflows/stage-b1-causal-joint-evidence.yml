@@ -1,0 +1,42 @@
+name: Stage B1 Causal Joint Evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  causal-nominal-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Causal planner tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_planner -v
+      - name: Original and prior adverse comparisons (not a release gate)
+        run: |
+          mkdir -p "$RUNNER_TEMP/stage-b1"
+          git rev-parse HEAD > "$RUNNER_TEMP/stage-b1/revision.txt"
+          python -m engineering_lab.simulation_nominal_joint_audit --output "$RUNNER_TEMP/stage-b1/report.json"
+          (cd "$RUNNER_TEMP/stage-b1" && sha256sum revision.txt report.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-b1-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/stage-b1/
+          if-no-files-found: error
