@@ -8,7 +8,8 @@ from . import simulation_rear_forecast_holdout as holdout
 def compare(old,new):
     reg.require((old["model"],new["model"]) in (
         ("causal-nominal-joint-prefix-v1","causal-nominal-joint-neutralization-v1"),
-        ("causal-nominal-joint-neutralization-v1","causal-nominal-joint-early-settle-v1")),"model binding")
+        ("causal-nominal-joint-neutralization-v1","causal-nominal-joint-early-settle-v1"),
+        ("causal-nominal-joint-neutralization-v1","causal-conditional-recourse-v1")),"model binding")
     result={}
     for group,required in (("original",20),("prior_adverse",12)):
         a={x["name"]:x for x in old[group]};b={x["name"]:x for x in new[group]}
