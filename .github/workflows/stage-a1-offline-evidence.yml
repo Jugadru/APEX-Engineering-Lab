@@ -39,6 +39,12 @@ jobs:
           set -o pipefail
           python -m engineering_lab.simulation_joint_trajectory_verify --report "$RUNNER_TEMP/stage-a1/report.json" | tee "$RUNNER_TEMP/stage-a1/replay.txt"
           (cd "$RUNNER_TEMP/stage-a1" && sha256sum report.json revision.txt replay.txt > SHA256SUMS)
+      - name: Time-expanded oracle tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_time_expanded_oracle -v
+      - name: Time-expanded lattice evidence
+        run: |
+          python -m engineering_lab.simulation_time_expanded_oracle --a1-report "$RUNNER_TEMP/stage-a1/report.json" --output "$RUNNER_TEMP/stage-a1/time-expanded.json"
+          (cd "$RUNNER_TEMP/stage-a1" && sha256sum time-expanded.json >> SHA256SUMS)
       - name: Archive offline diagnostic evidence (not a release gate)
         uses: actions/upload-artifact@v4
         with:
