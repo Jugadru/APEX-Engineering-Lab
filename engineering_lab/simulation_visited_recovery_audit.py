@@ -113,6 +113,94 @@ def probe(p,refs,tick,focal,decision):
     return dict(out,status="JOINT_WITNESS" if joint["solver_replay"] else "INCONCLUSIVE",
         library=counts,manual_prefilter_checks=prefilter,joint=joint,focal_only=single)
 
+
+def first_difference(a,b):
+    """Index of first mismatch, including a length mismatch."""
+    for k,(x,y) in enumerate(zip(a,b)):
+        if x!=y:
+            return k
+    return min(len(a),len(b)) if len(a)!=len(b) else None
+
+
+def dense_bounds(p,refs,focal):
+    """Offline only: exact per-tick relaxed lower bound and slack.
+    
+    Positive slack is not a safety certificate. First negative slack
+    is a necessary-bound failure on the visited trace, not a claim
+    about all counterfactual trajectories.
+    """
+    autos=tuple(sorted(set(p["ids"])-p["manual"]))
+    reg.require(focal in autos,"focal auto")
+    timeline=[]
+    for tick in range(p["ticks"]+1):
+        remaining=p["ticks"]-tick
+        cars={}
+        for i in autos:
+            _,y,_,step,_=refs[i][tick]
+            lower=earliest_lower_bound(y,step)
+            possible=relaxed_possible(y,step,remaining)
+            cars[i]=dict(offset=y,step=step,lower_bound=lower,
+                         slack=None if lower is None else remaining-lower,
+                         relaxed_possible=possible)
+        timeline.append(dict(tick=tick,remaining=remaining,cars=cars))
+    first_fail={i:next((r["tick"] for r in timeline
+                          if not r["cars"][i]["relaxed_possible"]),None)
+                for i in autos}
+    first_motion={i:next((r["tick"] for r in timeline
+                          if r["cars"][i]["offset"] or r["cars"][i]["step"]),None)
+                  for i in autos}
+    return dict(timeline=timeline,first_bound_fail=first_fail,
+                first_lateral_motion=first_motion,
+                first_fleet_bound_fail=next((r["tick"] for r in timeline
+                     if any(not x["relaxed_possible"] for x in r["cars"].values())),None))
+
+
+def nominal_witness_audit(q,paths,recorded):
+    """Counterfactual attribution, NOT a causal planner or safety certificate.
+    
+    Keep the offline automatic witness, but replace the manual trajectories
+    by the same repeated current speed increment used by B1.4 and hold
+    weather/flag constant. The actual remaining length is used for audit
+    alignment only. Report independent causes, not a causal proof.
+    """
+    from itertools import combinations
+    from . import simulation_nominal_joint_planner as nominal
+    reg.require(q["ticks"]>0,"nonempty witness")
+    reg.require(a1.verify(q,paths),"invalid offline witness")
+    n=q["ticks"]
+    env=q["calendar"][0]
+    forecast=dict(q,calendar=(env,)*n)
+    proposals={i:a1.manual_action(q,i,0,q["initial"][i])
+               for i in sorted(q["manual"])}
+    predicted=nominal.manual_paths(forecast,proposals)
+    autos=tuple(sorted(set(q["ids"])-q["manual"]))
+    combined={i:paths[i] for i in autos}
+    combined.update(predicted)
+    manual_divergence={i:first_difference(predicted[i],paths[i])
+                       for i in sorted(predicted)}
+    auto_invalid={}
+    for i in autos:
+        path=paths[i]
+        auto_invalid[i]=next((t for t in range(n)
+            if not a1.validate_path(dict(forecast,ticks=1,calendar=(env,),
+                      initial={i:path[t]}),i,path[t:t+2])),None)
+    conflicts=[]
+    for i,j in combinations(sorted(q["ids"]),2):
+        hit=a1.pair_conflict(forecast,i,combined[i],j,combined[j],reference=True)
+        if hit is not None:
+            conflicts.append(hit)
+    conflicts.sort(key=lambda hit:(hit["tick"],hit["pair"],hit["kind"]))
+    return dict(scope="OFFLINE_ALIGNED_NOMINAL_COUNTERFACTUAL",
+        first_environment_divergence=first_difference(q["calendar"],forecast["calendar"]),
+        first_manual_state_divergence=manual_divergence,
+        first_auto_invalid_edge=auto_invalid,
+        first_nominal_pair_conflict=conflicts[0] if conflicts else None,
+        nominal_compatible=not conflicts and all(v is None for v in auto_invalid.values()),
+        first_auto_action_change={i:first_difference(
+            tuple((s[2],s[3]) for s in paths[i][1:]),
+            tuple((s[2],s[3]) for s in recorded[i][1:])) for i in autos})
+
+
 def inspect(name,row,width,offsets,mode,focal):
     digest=reg.digest(row)
     p=a1.problem(row,width,offsets)
@@ -130,6 +218,22 @@ def inspect(name,row,width,offsets,mode,focal):
             decision=next((m["nominal_joint"] for m in frames[t]["maneuver_requests"]
                 if m.get("nominal_joint") is not None),None)
         observations.append(probe(p,refs,t,focal,decision))
+    dense=dense_bounds(p,refs,focal)
+    counterfactuals=[]
+    for observation in observations:
+        tick=observation["tick"]
+        for kind in ("joint","focal_only"):
+            result=observation[kind]
+            if result and result.get("solver_replay"):
+                q=suffix_problem(p,refs,tick)
+                recorded={i:refs[i][tick:] for i in p["ids"]}
+                evidence=nominal_witness_audit(q,result["witness_paths"],recorded)
+                counterfactuals.append(dict(tick=tick,kind=kind,**evidence))
+    print("B191_DENSE "+json.dumps(dict(name=name,
+        first_bound_fail=dense["first_bound_fail"],
+        first_lateral_motion=dense["first_lateral_motion"],
+        first_fleet_bound_fail=dense["first_fleet_bound_fail"],
+        counterfactuals=counterfactuals),sort_keys=True),flush=True)
     compact=[]
     for x in observations:
         compact.append(dict(tick=x["tick"],remaining=x["remaining"],
@@ -141,7 +245,7 @@ def inspect(name,row,width,offsets,mode,focal):
         checkpoints=compact),sort_keys=True),flush=True)
     return dict(name=name,focal=focal,input_sha256=digest,reference_replay=True,
         reference_trace_sha256=reg.digest([reg.digest(f) for f in frames]),
-        observations=observations)
+        observations=observations,dense=dense,nominal_counterfactuals=counterfactuals)
 
 def collect(research):
     fixtures=[(name,row,width,offsets,mode,2)
