@@ -6,8 +6,9 @@ from . import registry as reg
 from . import simulation_rear_forecast_holdout as holdout
 
 def compare(old,new):
-    reg.require(old["model"]=="causal-nominal-joint-prefix-v1"
-        and new["model"]=="causal-nominal-joint-neutralization-v1","model binding")
+    reg.require((old["model"],new["model"]) in (
+        ("causal-nominal-joint-prefix-v1","causal-nominal-joint-neutralization-v1"),
+        ("causal-nominal-joint-neutralization-v1","causal-nominal-joint-early-settle-v1")),"model binding")
     result={}
     for group,required in (("original",20),("prior_adverse",12)):
         a={x["name"]:x for x in old[group]};b={x["name"]:x for x in new[group]}
@@ -35,7 +36,7 @@ def main():
     a=p.parse_args()
     result=compare(reg.read_json(a.reference),reg.read_json(a.candidate))
     summary={k:{a:b for a,b in v.items() if a!="rows"} for k,v in result["groups"].items()}
-    print("B14_PREFIX_NONREGRESSION "+json.dumps(dict(status=result["status"],groups=summary,
+    print("B1_PREDECESSOR_NONREGRESSION "+json.dumps(dict(reference=a.reference.name,candidate=a.candidate.name,status=result["status"],groups=summary,
           promotion="NOT_AUTHORIZED"),sort_keys=True),flush=True)
     return int(result["status"]!="PASS")
 

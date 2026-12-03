@@ -33,6 +33,8 @@ def compare(name,row,width,offsets,mode,planner=joint):
         retained_suffix=sum(d.get("renewal_failed_retained",False) for d in decisions),
         forecast_limited=sum(d.get("forecast_limit") is not None for d in decisions),
         forecast_too_near=sum(d["reason"]=="NOMINAL_MANUAL_CONFLICT_TOO_NEAR" for d in decisions),
+        early_settle_attempts=sum(d.get("early_settle_attempt",False) for d in decisions),
+        early_settle_accepted=sum(d.get("early_settle_accepted",False) for d in decisions),
         generated=sum(d["generated"] for d in decisions),
         prefilter=sum(d["prefilter"] for d in decisions),
         pair_checks=sum(d["pair_checks"] for d in decisions),
@@ -54,7 +56,7 @@ def collect(research,planner=joint):
         and r["replay_equal"] and r["unchanged"] for r in adverse) else "FAIL"
     summary=dict(original=a,prior_adverse=b,
         **{key:sum(r[key] for r in original+adverse) for key in
-           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","forecast_limited","forecast_too_near","generated","prefilter","pair_checks")},
+           ("new_plans","suffix_ticks","invalidations","renewals","renewed_plans","retained_suffix","forecast_limited","forecast_too_near","early_settle_attempts","early_settle_accepted","generated","prefilter","pair_checks")},
         promotion="NOT_AUTHORIZED")
     print("STAGE_B1_GATE "+json.dumps(summary,sort_keys=True),flush=True)
     return dict(schema=1,model=planner.MODEL,original=original,prior_adverse=adverse,
@@ -64,13 +66,15 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--research",type=Path,default=Path("research"))
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--variant",choices=("reference-b11","prefix","neutralization"),default="reference-b11")
+    p.add_argument("--variant",choices=("reference-b11","prefix","neutralization","early-settle"),default="reference-b11")
     a=p.parse_args()
     planner=joint
     if a.variant=="prefix":
         from . import simulation_nominal_joint_prefix as planner
     elif a.variant=="neutralization":
         from . import simulation_nominal_joint_neutralization as planner
+    elif a.variant=="early-settle":
+        from . import simulation_nominal_joint_early_settle as planner
     reg.publish_once(a.output,collect(a.research,planner))
     return 0
 

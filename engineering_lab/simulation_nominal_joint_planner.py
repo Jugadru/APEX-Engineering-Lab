@@ -128,18 +128,25 @@ def verify(p,paths,proposals):
 def terminal_settled(path,reserve=0):
     return len(path)>reserve and all(a[1]==a[3]==0 for a in path[-(reserve+1):])
 
-def build_plan(p,proposals,refpaths,terminal_reserve=0):
+def build_plan(p,proposals,refpaths,terminal_reserve=0,
+               schedule_factory=schedules,speed_deltas=DELTAS,path_rank=None,
+               skip_clear=True):
+    """Finite joint search with default B1.4 semantics.
+
+    Explicit opt-in hooks let experimental callers vary the library and
+    ranking without modifying the verified reference variant.
+    """
     fixed=manual_paths(p,proposals)
     autos=tuple(i for i in p["ids"] if i not in p["manual"])
     domains={};generated=0;prefilter=0
-    if refpaths is not None and all((terminal_settled(refpaths[i],terminal_reserve) if terminal_reserve else path_cost(refpaths[i])[:2]==(0,0)) for i in autos):
+    if skip_clear and refpaths is not None and all((terminal_settled(refpaths[i],terminal_reserve) if terminal_reserve else path_cost(refpaths[i])[:2]==(0,0)) for i in autos):
         return None,dict(reason="REFERENCE_TERMINAL_CLEAR",generated=0,prefilter=0,pair_checks=0)
     for i in autos:
-        values={max(0,min(120000,p["initial"][i][2]+d)) for d in DELTAS}
+        values={max(0,min(120000,p["initial"][i][2]+d)) for d in speed_deltas}
         values.add(proposals[i][0])
         values.update(p["initial"][j][2] for j in fixed)
         unique=set();seen=set()
-        for schedule in schedules(p,i):
+        for schedule in schedule_factory(p,i):
             for target in sorted(values):
                 generated+=1
                 path=auto_path(p,i,schedule,target)
@@ -158,8 +165,11 @@ def build_plan(p,proposals,refpaths,terminal_reserve=0):
                         good=False;break
                 if good:
                     unique.add(path)
-        domains[i]=tuple(sorted(unique,key=lambda path:(path_cost(path),
-            sum(abs(a[2]-proposals[i][0]) for a in path[1:]),path)))
+        def rank(path):
+            pace=sum(abs(a[2]-proposals[i][0]) for a in path[1:])
+            return ((path_cost(path),pace,path) if path_rank is None
+                    else path_rank(path,pace))
+        domains[i]=tuple(sorted(unique,key=rank))
     for i,j in combinations(fixed,2):
         if not compatible(p,i,fixed[i],j,fixed[j]):
             return None,dict(reason="NOMINAL_FIXED_MANUAL_CONFLICT",

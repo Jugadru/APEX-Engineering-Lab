@@ -33,13 +33,16 @@ jobs:
         run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_prefix -v
       - name: Neutralization planner tests
         run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_neutralization -v
+      - name: Early settled-return tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_early_settle -v
       - name: Original and prior adverse comparisons (not a release gate)
         run: |
           mkdir -p "$RUNNER_TEMP/stage-b1"
           git rev-parse HEAD > "$RUNNER_TEMP/stage-b1/revision.txt"
           python -m engineering_lab.simulation_nominal_joint_audit --variant prefix --output "$RUNNER_TEMP/stage-b1/prefix-reference.json"
-          python -m engineering_lab.simulation_nominal_joint_audit --variant neutralization --output "$RUNNER_TEMP/stage-b1/report.json"
-          (cd "$RUNNER_TEMP/stage-b1" && sha256sum revision.txt report.json prefix-reference.json > SHA256SUMS)
+          python -m engineering_lab.simulation_nominal_joint_audit --variant neutralization --output "$RUNNER_TEMP/stage-b1/neutralization-reference.json"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant early-settle --output "$RUNNER_TEMP/stage-b1/report.json"
+          (cd "$RUNNER_TEMP/stage-b1" && sha256sum revision.txt report.json prefix-reference.json neutralization-reference.json > SHA256SUMS)
       - name: Suffix diagnostic tests
         run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_suffix_diagnostic -v
       - name: Critical-case suffix diagnosis
@@ -77,6 +80,7 @@ jobs:
             (cd "$dir" && sha256sum -c SHA256SUMS) || exit 1
             test "$(cat "$dir/revision.txt")" = "$(git rev-parse HEAD)" || exit 1
             python -m engineering_lab.simulation_nominal_joint_gate --report "$dir/report.json" || rc=1
-            python -m engineering_lab.simulation_nominal_prefix_comparison --reference "$dir/prefix-reference.json" --candidate "$dir/report.json" || rc=1
+            python -m engineering_lab.simulation_nominal_prefix_comparison --reference "$dir/prefix-reference.json" --candidate "$dir/neutralization-reference.json" || rc=1
+            python -m engineering_lab.simulation_nominal_prefix_comparison --reference "$dir/neutralization-reference.json" --candidate "$dir/report.json" || rc=1
           done
           exit "$rc"
