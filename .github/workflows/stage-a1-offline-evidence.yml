@@ -1,0 +1,61 @@
+name: Stage A1 Offline Trajectory Evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bounded-offline-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Scoped oracle tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_joint_trajectory_oracle -v
+      - name: Collect three original critical cases
+        run: |
+          mkdir -p "$RUNNER_TEMP/stage-a1"
+          git rev-parse HEAD > "$RUNNER_TEMP/stage-a1/revision.txt"
+          python -m engineering_lab.simulation_joint_trajectory_oracle --output "$RUNNER_TEMP/stage-a1/report.json"
+      - name: Independent persisted witness replay
+        run: |
+          set -o pipefail
+          python -m engineering_lab.simulation_joint_trajectory_verify --report "$RUNNER_TEMP/stage-a1/report.json" | tee "$RUNNER_TEMP/stage-a1/replay.txt"
+          (cd "$RUNNER_TEMP/stage-a1" && sha256sum report.json revision.txt replay.txt > SHA256SUMS)
+      - name: Time-expanded oracle tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_time_expanded_oracle -v
+      - name: Time-expanded lattice evidence
+        run: |
+          python -m engineering_lab.simulation_time_expanded_oracle --a1-report "$RUNNER_TEMP/stage-a1/report.json" --output "$RUNNER_TEMP/stage-a1/time-expanded.json"
+          (cd "$RUNNER_TEMP/stage-a1" && sha256sum time-expanded.json >> SHA256SUMS)
+      - name: Factored unguided lattice tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_factored_lattice -v
+      - name: Factored unguided lattice evidence
+        run: |
+          python -m engineering_lab.simulation_factored_lattice --output "$RUNNER_TEMP/stage-a1/factored-lattice.json"
+          set -o pipefail
+          python -m engineering_lab.simulation_factored_lattice --verify "$RUNNER_TEMP/stage-a1/factored-lattice.json" | tee "$RUNNER_TEMP/stage-a1/factored-replay.txt"
+          (cd "$RUNNER_TEMP/stage-a1" && sha256sum factored-lattice.json factored-replay.txt >> SHA256SUMS)
+      - name: Archive offline diagnostic evidence (not a release gate)
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-a1-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/stage-a1/
+          if-no-files-found: error

@@ -1,0 +1,69 @@
+name: B1.8 Delayed Command Screening
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  delayed-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bind exact revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Delayed-screen and historical repair contracts
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_delayed test_simulation_early_return -v
+      - name: Full original and prior adverse comparisons
+        run: |
+          mkdir -p "$RUNNER_TEMP/b18"
+          git rev-parse HEAD > "$RUNNER_TEMP/b18/revision.txt"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant neutralization --output "$RUNNER_TEMP/b18/reference.json"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant delayed --output "$RUNNER_TEMP/b18/report.json"
+          (cd "$RUNNER_TEMP/b18" && sha256sum revision.txt reference.json report.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b18-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/b18/
+          if-no-files-found: error
+  strict-acceptance:
+    name: B1.8 behavioral acceptance (strict)
+    needs: delayed-evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: b18-python-*
+          path: evidence
+      - name: Strict original and B1.4 predecessor gate
+        run: |
+          rc=0
+          for version in 3.10 3.13; do
+            dir="evidence/b18-python-$version"
+            (cd "$dir" && sha256sum -c SHA256SUMS) || exit 1
+            test "$(cat "$dir/revision.txt")" = "$(git rev-parse HEAD)" || exit 1
+            python -m engineering_lab.simulation_nominal_joint_gate --report "$dir/report.json" || rc=1
+            python -m engineering_lab.simulation_nominal_prefix_comparison --reference "$dir/reference.json" --candidate "$dir/report.json" || rc=1
+          done
+          exit "$rc"

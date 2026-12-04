@@ -1,0 +1,40 @@
+name: B1.9 Visited State Recovery Research
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visited-state-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bind exact revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Visited-state contracts
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_visited_recovery_audit -v
+      - name: Offline recovery evidence
+        run: |
+          mkdir -p "$RUNNER_TEMP/b19"
+          git rev-parse HEAD > "$RUNNER_TEMP/b19/revision.txt"
+          python -m engineering_lab.simulation_visited_recovery_audit --output "$RUNNER_TEMP/b19/report.json"
+          (cd "$RUNNER_TEMP/b19" && sha256sum revision.txt report.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b19-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/b19/
+          if-no-files-found: error

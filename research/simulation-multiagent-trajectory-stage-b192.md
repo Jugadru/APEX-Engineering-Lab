@@ -1,0 +1,7 @@
+# B1.9.2 — Planner interaction and inclusive operation counting
+
+Parent 93bb7b92dbeec472ffff1564f523c69d8d28e880. B1.9.1 workflow 47227967265 passed five tests per runtime; QA 47227967333 passed 877 per runtime. 13/16 workflows passed; original strict B1.5, B1.7 and B1.8 acceptance failed. Dry-2 first necessary bound loss at tick 71; wet transitions at 109, focal motion at 106. B1.5/B1.7 introduced 442 mm per rear-surge wet case; B1.8 removes these regressions but retains B1.4 residuals. Legacy B1.8 generated count 140808 versus 14022, excluding some nested work.
+
+New offline observer wraps original methods without changing return values, tracks simultaneous suffix mismatch causes, trigger/retry/renewal, ordinary/chosen requests and actual root decision. Binds exact uninstrumented frame equality and immutable fixtures. Counts each build_plan and ep.advance invocation once, separately categorizing nominal forecasts, delayed branches, conditional branches and repairs. Counts are not whole CPU cost; legacy counters overlap measured counters and must not be added. Five frozen cases, four versions, twenty paired stream comparisons on each Python. No change to any original controller, fixture, gate or workflow. Separate diagnostic CI only.
+
+Local container execution attempted and returned ClientError. New tests and reports NOT_RUN before CI. No promotion. Next: compare root decisions and counts, then attribute B1.5/B1.7 rear-surge regressions before implementing recovery.

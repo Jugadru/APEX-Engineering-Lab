@@ -1,0 +1,86 @@
+name: Stage B1 Causal Joint Evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  causal-nominal-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Causal planner tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_planner -v
+      - name: Forecast prefix tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_prefix -v
+      - name: Neutralization planner tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_neutralization -v
+      - name: Early settled-return tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_joint_early_settle -v
+      - name: Original and prior adverse comparisons (not a release gate)
+        run: |
+          mkdir -p "$RUNNER_TEMP/stage-b1"
+          git rev-parse HEAD > "$RUNNER_TEMP/stage-b1/revision.txt"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant prefix --output "$RUNNER_TEMP/stage-b1/prefix-reference.json"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant neutralization --output "$RUNNER_TEMP/stage-b1/neutralization-reference.json"
+          python -m engineering_lab.simulation_nominal_joint_audit --variant early-settle --output "$RUNNER_TEMP/stage-b1/report.json"
+          (cd "$RUNNER_TEMP/stage-b1" && sha256sum revision.txt report.json prefix-reference.json neutralization-reference.json > SHA256SUMS)
+      - name: Suffix diagnostic tests
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_nominal_suffix_diagnostic -v
+      - name: Critical-case suffix diagnosis
+        run: |
+          python -m engineering_lab.simulation_nominal_suffix_diagnostic --output "$RUNNER_TEMP/stage-b1/suffix-diagnostic.json"
+          (cd "$RUNNER_TEMP/stage-b1" && sha256sum suffix-diagnostic.json >> SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-b1-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/stage-b1/
+          if-no-files-found: error
+  behavioral-acceptance:
+    name: B1 behavioral acceptance (strict)
+    needs: causal-nominal-evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: stage-b1-python-*
+          path: evidence
+      - name: Validate both runtime reports
+        run: |
+          set +e
+          rc=0
+          for version in 3.10 3.13; do
+            dir="evidence/stage-b1-python-$version"
+            (cd "$dir" && sha256sum -c SHA256SUMS) || exit 1
+            test "$(cat "$dir/revision.txt")" = "$(git rev-parse HEAD)" || exit 1
+            python -m engineering_lab.simulation_nominal_joint_gate --report "$dir/report.json" || rc=1
+            python -m engineering_lab.simulation_nominal_prefix_comparison --reference "$dir/prefix-reference.json" --candidate "$dir/neutralization-reference.json" || rc=1
+            python -m engineering_lab.simulation_nominal_prefix_comparison --reference "$dir/neutralization-reference.json" --candidate "$dir/report.json" || rc=1
+          done
+          exit "$rc"
