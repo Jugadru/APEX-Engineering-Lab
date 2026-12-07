@@ -22,7 +22,7 @@ jobs:
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
@@ -75,7 +75,7 @@ jobs:
       - run: python -m engineering_lab simulation-robustness-check --config research/simulation-monte-carlo-dry.json --registry "$RUNNER_TEMP/apex-rob-dry" --id EXP-ROB-DRY
       - run: python -m engineering_lab simulation-robustness --source "$RUNNER_TEMP/apex-sim-builder" --source-id EXP-BUILDER-001 --config research/simulation-monte-carlo-wet.json --registry "$RUNNER_TEMP/apex-rob-wet" --id EXP-ROB-WET
       - run: python -m engineering_lab simulation-robustness-check --config research/simulation-monte-carlo-wet.json --registry "$RUNNER_TEMP/apex-rob-wet" --id EXP-ROB-WET
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: simulation-evidence-python-${{ matrix.python }}
