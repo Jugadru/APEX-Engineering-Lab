@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: Audit existing game data without running game
         run: python3 -m engineering_lab.racecraft_track_evidence --game game-source --output "$RUNNER_TEMP/track-evidence.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: racecraft-track-evidence
           path: ${{ runner.temp }}/track-evidence.json
