@@ -21,7 +21,7 @@ jobs:
           ref: 9dbbb9f67dc5fa3d499061efb56d24aa4f1e261d
           path: f1db-source
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.13'
       - name: Evaluate fixed held-out races
@@ -51,7 +51,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_strategy_integration.py' -v
           python -m engineering_lab.strategy_integration historical --directory "$RUNNER_TEMP" --revision "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/strategy-historical-gate.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: historical-pace-holdout
           path: |

@@ -26,7 +26,7 @@ jobs:
         run: |
           python3 -m engineering_lab code-review "$RUNNER_TEMP/code-bundle.json" --output "$RUNNER_TEMP/code-review.json" > "$RUNNER_TEMP/code-review-stdout.json"
           python3 -c 'import json,os; r=json.load(open(os.environ["RUNNER_TEMP"]+"/code-review.json")); print("APEX_CODE_INTELLIGENCE",json.dumps({k:r[k] for k in ("game_sha","scripts","literal_edges","cycles","function_inventory_counts","analyzer_status","runtime_profile","gameplay_validation","native_promotion","status")},sort_keys=True)); print("TOP_RISKS",json.dumps(r["ranked_risks"][:8],sort_keys=True))'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: code-intelligence-report
           path: |
