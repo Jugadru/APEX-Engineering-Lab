@@ -2,6 +2,9 @@ name: B1.9.2 Planner Interaction Research
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [lab/b192-bounded-evidence-transport]
+    paths: ['.github/workflows/stage-b192-planner-interaction.yml']
   workflow_dispatch:
 permissions:
   contents: read
