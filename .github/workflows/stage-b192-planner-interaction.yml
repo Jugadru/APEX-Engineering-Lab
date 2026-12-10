@@ -26,13 +26,13 @@ jobs:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Observer contracts
-        run: PYTHONPATH=tests:. python -m unittest test_simulation_planner_interaction_audit -v
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_planner_interaction_audit test_planner_evidence_chunks -v
       - name: Compare five frozen cases across four variants
         run: |
           mkdir -p "$RUNNER_TEMP/b192"
           git rev-parse HEAD > "$RUNNER_TEMP/b192/revision.txt"
-          python -m engineering_lab.simulation_planner_interaction_audit --output "$RUNNER_TEMP/b192/report.json"
-          (cd "$RUNNER_TEMP/b192" && sha256sum revision.txt report.json > SHA256SUMS)
+          python -m engineering_lab.simulation_planner_interaction_audit --chunked-output "$RUNNER_TEMP/b192/report"
+          (cd "$RUNNER_TEMP/b192" && sha256sum revision.txt report/manifest.json report/part-*.json > SHA256SUMS && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: b192-python-${{ matrix.python }}
