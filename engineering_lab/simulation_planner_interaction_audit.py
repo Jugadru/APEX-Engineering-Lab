@@ -13,6 +13,7 @@ from functools import wraps
 from pathlib import Path
 from unittest.mock import patch
 from . import registry as reg
+from . import planner_evidence_chunks as chunks
 from . import simulation_nominal_joint_planner as b
 from . import simulation_nominal_joint_neutralization as old
 from . import simulation_nominal_joint_early_settle as early
@@ -242,9 +243,18 @@ def collect(research):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--research",type=Path,default=Path("research"))
-    p.add_argument("--output",type=Path,required=True)
+    outputs=p.add_mutually_exclusive_group(required=True)
+    outputs.add_argument("--output",type=Path)
+    outputs.add_argument("--chunked-output",type=Path)
     a=p.parse_args()
-    reg.publish_once(a.output,collect(a.research))
+    report=collect(a.research)
+    if a.output is not None:
+        reg.publish_once(a.output,report)
+    else:
+        manifest=chunks.write(a.chunked_output,report)
+        reg.require(chunks.restore(a.chunked_output)==reg.canonical(report)+b"\n",
+                    "chunked report roundtrip")
+        print("B192_CHUNKED_EVIDENCE "+json.dumps(manifest,sort_keys=True),flush=True)
     return 0
 
 if __name__=="__main__":
