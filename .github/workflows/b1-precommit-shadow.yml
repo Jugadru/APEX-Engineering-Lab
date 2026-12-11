@@ -1,0 +1,40 @@
+name: B1 precommit shadow return (isolated)
+on:
+  push:
+    branches: [lab/b1-precommit-shadow-return]
+    paths: ['.github/workflows/b1-precommit-shadow.yml']
+permissions:
+  contents: read
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bind exact revision
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Original observer and transport contracts plus precommit controls
+        run: PYTHONPATH=tests:. python -m unittest test_simulation_planner_interaction_audit test_planner_evidence_chunks test_simulation_precommit_shadow -v
+      - name: Observe five frozen B192 workloads without changing commands
+        run: |
+          mkdir -p "$RUNNER_TEMP/precommit"
+          git rev-parse HEAD > "$RUNNER_TEMP/precommit/revision.txt"
+          python -m engineering_lab.simulation_precommit_shadow --output "$RUNNER_TEMP/precommit/report"
+          (cd "$RUNNER_TEMP/precommit" && sha256sum revision.txt report/manifest.json report/part-*.json > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: precommit-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/precommit/
+          if-no-files-found: error
